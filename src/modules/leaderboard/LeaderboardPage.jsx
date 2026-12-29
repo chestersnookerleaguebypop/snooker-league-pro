@@ -278,7 +278,7 @@ export default function LeaderboardPage() {
                     </Badge>
                   </Link>
                   <div className="slp-muted" style={{ fontSize: '0.74rem' }}>
-                    แข่ง {p.played} • เหลือ {p.remainingMatches} • ชนะ {p.won} • เฟรม {p.framesWon}-{p.framesLost}
+                    แข่ง {p.played} • เหลือ {p.remainingMatches} ({p.completionPct}%) • ชนะ {p.won} • เฟรม {p.framesWon}-{p.framesLost}
                     {p.title ? ` • ${p.title}` : ''}
                   </div>
                 </div>
@@ -344,7 +344,7 @@ export default function LeaderboardPage() {
                       <Badge bg="warning" text="dark" style={{ fontSize: '0.68rem' }}>🎯 {p.handicap || '0'}</Badge>
                     </Link>
                     <div className="small slp-muted">
-                      สาย {p.group_name} • แข่ง {p.played} • เหลือ {p.remainingMatches} • ชนะ {p.won}
+                      สาย {p.group_name} • แข่ง {p.played} • เหลือ {p.remainingMatches} ({p.completionPct}%) • ชนะ {p.won}
                     </div>
                   </div>
                 </div>
@@ -372,6 +372,7 @@ export default function LeaderboardPage() {
                   <th className="text-center">🎯 ต่อ</th>
                   <th className="text-center">{t('played')}</th>
                   <th className="text-center">เหลือ</th>
+                  <th className="text-center">% แข่ง</th>
                   <th className="text-center">{t('won')}</th>
                   <th className="text-center d-none d-sm-table-cell">{t('frames')}</th>
                   <th className="text-center">{t('points')}</th>
@@ -428,6 +429,15 @@ export default function LeaderboardPage() {
                       <span className={p.remainingMatches === 0 ? 'text-success fw-bold' : 'slp-muted'}>
                         {p.remainingMatches}
                       </span>
+                    </td>
+                    <td className="text-center">
+                      <Badge
+                        bg={p.completionPct >= 90 ? 'success' : p.completionPct >= 60 ? 'info' : 'secondary'}
+                        text={p.completionPct >= 60 && p.completionPct < 90 ? 'dark' : 'light'}
+                        style={{ fontSize: '0.72rem' }}
+                      >
+                        {p.completionPct}%
+                      </Badge>
                     </td>
                     <td className="text-center">{p.won}</td>
                     <td className="text-center d-none d-sm-table-cell">

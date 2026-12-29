@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.6'
+export const APP_VERSION = '1.5.7'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.7',
+    date: '2026-12-29',
+    title: 'Show Played, Remaining & Completion % on Leaderboard (All 3 Layouts)',
+    changes: [
+      'เพิ่มคอลัมน์ "% แข่ง" (แถบสีเขียว >=90%, ฟ้า 60–89%, เทา <60%) คู่กับช่อง "แข่ง" และ "เหลือ" บนหน้าตารางคะแนนครบทั้ง 3 รูปแบบ (Classic, Broadcast, Minimal)'
+    ]
+  },
   {
     version: '1.5.6',
     date: '2026-12-29',
