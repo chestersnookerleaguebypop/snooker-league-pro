@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.6.0'
-export const APP_RELEASE_DATE = '2026-12-29'
+export const APP_VERSION = '1.6.1'
+export const APP_RELEASE_DATE = '2026-12-30'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.6.1',
+    date: '2026-12-30',
+    title: 'Interactive Handicap Rules Popup Button (Player Profile & Admin Analyzer)',
+    changes: [
+      'เพิ่มปุ่ม "📖 กติกาปรับแต้มต่อ" ในการ์ดประเมินแต้มต่อหน้าประวัตินักกีฬา และปุ่ม "📖 อ่านกติกาเต็ม" ในหน้า Admin วิเคราะห์แต้มต่อ แสดงตารางเกณฑ์การปรับตามกติกาของลีคนั้นๆ พร้อมสูตรคำนวณและตัวอย่างเข้าใจง่าย'
+    ]
+  },
   {
     version: '1.6.0',
     date: '2026-12-29',

@@ -7,6 +7,7 @@ import { useLeague } from '../../core/leagueContext'
 import { computeStandings } from '../../core/rule15'
 import { copyTextReliable, copyOrShareElementImage } from '../../utils/sharePosterHelper'
 import ClubLogo from '../branding/ClubLogo'
+import HandicapRulesModal from './HandicapRulesModal'
 import {
   DEFAULT_HANDICAP_CONFIG,
   HANDICAP_STEP_PRESETS,
@@ -34,6 +35,7 @@ export default function HandicapAnalyzerModal({ show, onHide }) {
     return found ? found.id : '2_4'
   })
   const [previewMode, setPreviewMode] = useState('realtime') // 'realtime' | 'official'
+  const [showRulesModal, setShowRulesModal] = useState(false)
   const [exporting, setExporting] = useState(false)
   const posterRef = useRef(null)
 
@@ -200,6 +202,7 @@ export default function HandicapAnalyzerModal({ show, onHide }) {
   }
 
   return (
+    <>
     <Modal show={show} onHide={onHide} size="xl" centered scrollable>
       <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
         <Modal.Title className="fs-6 fw-bold d-flex align-items-center gap-2">
@@ -259,8 +262,19 @@ export default function HandicapAnalyzerModal({ show, onHide }) {
               </Button>
             </Col>
           </Row>
-          <div className="small slp-muted mt-2">
-            กติกา: เฉลี่ย &lt;1.50 = <strong>+{currentCfg.step2}</strong> • 1.50–1.99 = <strong>+{currentCfg.step1}</strong> • 2.00–3.00 = <strong>0</strong> • 3.01–3.50 = <strong>-{currentCfg.step1}</strong> • &gt;3.50 = <strong>-{currentCfg.step2}</strong>
+          <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+            <div className="small slp-muted">
+              กติกา: เฉลี่ย &lt;1.50 = <strong>+{currentCfg.step2}</strong> • 1.50–1.99 = <strong>+{currentCfg.step1}</strong> • 2.00–3.00 = <strong>0</strong> • 3.01–3.50 = <strong>-{currentCfg.step1}</strong> • &gt;3.50 = <strong>-{currentCfg.step2}</strong>
+            </div>
+            <Button
+              size="sm"
+              variant="outline-info"
+              className="py-0 px-2"
+              style={{ fontSize: '0.74rem' }}
+              onClick={() => setShowRulesModal(true)}
+            >
+              📖 อ่านกติกาเต็ม
+            </Button>
           </div>
         </div>
 
@@ -380,5 +394,12 @@ export default function HandicapAnalyzerModal({ show, onHide }) {
         </div>
       </Modal.Footer>
     </Modal>
+
+    <HandicapRulesModal
+      show={showRulesModal}
+      onHide={() => setShowRulesModal(false)}
+      config={currentCfg}
+    />
+    </>
   )
 }

@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
 import { computeStandings } from '../../core/rule15'
 import { evaluatePlayerHandicap } from '../handicap/handicapEngine'
+import HandicapRulesModal from '../handicap/HandicapRulesModal'
 import { copyTextReliable, copyOrShareElementImage } from '../../utils/sharePosterHelper'
 import ClubLogo from '../branding/ClubLogo'
 import CoinHistoryModal from '../coins/CoinHistoryModal'
@@ -38,6 +39,7 @@ export default function PlayerStatsPage() {
   const [showCoinHistory, setShowCoinHistory] = useState(false)
   const [showPlayerCard, setShowPlayerCard] = useState(false)
   const [showRemainingShare, setShowRemainingShare] = useState(false)
+  const [showHandicapRules, setShowHandicapRules] = useState(false)
   const [exportingRemaining, setExportingRemaining] = useState(false)
   const remainingPosterRef = useRef(null)
   const [exportingCard, setExportingCard] = useState(false)
@@ -379,11 +381,22 @@ export default function PlayerStatsPage() {
                 <div className="slp-card p-3 mt-3" style={{ borderColor: 'rgba(56, 189, 248, 0.45)' }}>
                   <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                     <div className="fw-bold small text-info">🔮 ประเมินแต้มต่อลีคหน้า (Real-Time)</div>
-                    <Badge bg={hcEval.meetsThreshold ? 'success' : 'secondary'} style={{ fontSize: '0.7rem' }}>
-                      {hcEval.meetsThreshold
-                        ? `✅ ผ่านเกณฑ์ ${hcEval.minPct}% (พร้อมปรับจริง)`
-                        : `⏳ คาดการณ์สด (แข่ง ${hcEval.completionPct}% / เกณฑ์ ${hcEval.minPct}%)`}
-                    </Badge>
+                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                      <Badge bg={hcEval.meetsThreshold ? 'success' : 'secondary'} style={{ fontSize: '0.7rem' }}>
+                        {hcEval.meetsThreshold
+                          ? `✅ ผ่านเกณฑ์ ${hcEval.minPct}% (พร้อมปรับจริง)`
+                          : `⏳ คาดการณ์สด (แข่ง ${hcEval.completionPct}% / เกณฑ์ ${hcEval.minPct}%)`}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="outline-info"
+                        className="py-0 px-2"
+                        style={{ fontSize: '0.72rem' }}
+                        onClick={() => setShowHandicapRules(true)}
+                      >
+                        📖 กติกาปรับแต้มต่อ
+                      </Button>
+                    </div>
                   </div>
                   <Row className="g-2 text-center">
                     <Col xs={6} sm={3}>
@@ -785,6 +798,13 @@ export default function PlayerStatsPage() {
           initialPlayerId={selectedPlayer?.id || 'ALL'}
         />
       )}
+
+      {/* Handicap Rules Info Modal */}
+      <HandicapRulesModal
+        show={showHandicapRules}
+        onHide={() => setShowHandicapRules(false)}
+        config={leagueData?.handicapConfig}
+      />
 
       {/* Share Remaining Opponents Modal (Text / Image / LINE) */}
       {selectedPlayer && (
