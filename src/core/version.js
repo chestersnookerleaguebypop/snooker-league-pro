@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.1'
+export const APP_VERSION = '1.5.2'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.2',
+    date: '2026-12-29',
+    title: 'Direct Carry-Over Deposit Toggle in Manual Registration Form',
+    changes: [
+      'เพิ่มช่องติ๊ก "🔄 ยกยอดเงินประกันจากซีซั่นก่อน (จ่ายเฉพาะค่าสมัคร)" พร้อมป้ายคำนวณยอดโอนจริงอัตโนมัติในฟอร์มเพิ่มใบสมัครหน้า 📝 รับสมัคร โดยตรง (นอกเหนือจากการสร้างอัตโนมัติผ่าน Season Rollover Wizard)'
+    ]
+  },
   {
     version: '1.5.1',
     date: '2026-12-29',

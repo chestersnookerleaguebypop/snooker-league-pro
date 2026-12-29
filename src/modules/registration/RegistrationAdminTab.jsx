@@ -12,6 +12,7 @@ export default function RegistrationAdminTab() {
   const [group, setGroup] = useState('รอจับสาย')
   const [entryFee, setEntryFee] = useState(String(financeCfg.entryFee ?? 500))
   const [deposit, setDeposit] = useState(String(financeCfg.depositFee ?? 300))
+  const [depositCarriedOver, setDepositCarriedOver] = useState(false)
   const [slipUrl, setSlipUrl] = useState('')
   const [previewSlip, setPreviewSlip] = useState(null) // { name, slipUrl }
 
@@ -74,16 +75,19 @@ export default function RegistrationAdminTab() {
     e.preventDefault()
     if (locked) return toast.error('ซอฟต์แวร์หมดอายุ กรุณาต่ออายุก่อนแก้ไข')
     if (!name.trim()) return
+    const feeNum = Number(entryFee || 0)
+    const depNum = Number(deposit || 0)
     const item = {
       id: `reg_${Date.now().toString(36)}`,
       season: selectedSeason || activeSeasonObj?.name || 'Season 1',
       name: name.trim(),
       phone: phone.trim() || '-',
       group,
-      entryFee: Number(entryFee || 0),
-      deposit: Number(deposit || 0),
-      depositCarriedOver: false,
+      entryFee: feeNum,
+      deposit: depNum,
+      depositCarriedOver,
       depositRefunded: false,
+      amountDue: depositCarriedOver ? feeNum : feeNum + depNum,
       slipUrl: slipUrl || '',
       status: 'pending',
       date: new Date().toISOString().slice(0, 10)
@@ -94,8 +98,13 @@ export default function RegistrationAdminTab() {
     }))
     setName('')
     setPhone('')
+    setDepositCarriedOver(false)
     setSlipUrl('')
-    toast.success('เพิ่มใบสมัครใหม่เรียบร้อย!')
+    toast.success(
+      depositCarriedOver
+        ? `เพิ่มใบสมัคร "${item.name}" (🔄 ยกยอดเงินประกัน • ชำระเฉพาะค่าสมัคร ฿${feeNum.toLocaleString()}) เรียบร้อย!`
+        : 'เพิ่มใบสมัครใหม่เรียบร้อย!'
+    )
   }
 
   const handleApprove = (reg) => {
@@ -221,6 +230,26 @@ export default function RegistrationAdminTab() {
           <Col xs={6} sm={3}>
             <Form.Label className="small fw-semibold">เงินประกัน (฿)</Form.Label>
             <Form.Control type="number" className="slp-input" value={deposit} onChange={(e) => setDeposit(e.target.value)} disabled={locked} />
+          </Col>
+          <Col xs={12}>
+            <div className="slp-card-alt px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <Form.Check
+                type="checkbox"
+                id="reg-carry-deposit"
+                checked={depositCarriedOver}
+                disabled={locked}
+                onChange={(e) => setDepositCarriedOver(e.target.checked)}
+                label={
+                  <span className="small fw-semibold">
+                    🔄 ยกยอดเงินประกันจากซีซั่นก่อน <span className="slp-muted fw-normal">(นักกีฬาเก่าเล่นต่อ — จ่ายเฉพาะค่าสมัคร ไม่ต้องโอนเงินประกันซ้ำ)</span>
+                  </span>
+                }
+              />
+              <Badge bg={depositCarriedOver ? 'info' : 'secondary'} text={depositCarriedOver ? 'dark' : 'light'}>
+                ยอดโอนจริง: ฿{(depositCarriedOver ? Number(entryFee || 0) : Number(entryFee || 0) + Number(deposit || 0)).toLocaleString()}
+                {depositCarriedOver ? ' (เฉพาะค่าสมัคร)' : ' (ค่าสมัคร + ประกัน)'}
+              </Badge>
+            </div>
           </Col>
           <Col xs={12} sm={6}>
             <div className="d-flex align-items-center gap-2 flex-wrap">
