@@ -9,7 +9,7 @@ import ClubLogo from '../branding/ClubLogo'
 const HANDICAP_PRESETS = ['', 'ต่อ 7 แต้ม', 'ต่อ 14 แต้ม', 'ต่อ 21 แต้ม', 'ต่อ 1 เฟรม']
 
 export default function SchedulePage() {
-  const { league, leagueData, theme, features, isAdmin, expiry, updateLeagueData } = useLeague()
+  const { league, leagueData, theme, features, isAdmin, expiry, updateLeagueData, seasonPlayers, seasonMatches } = useLeague()
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [playerFilter, setPlayerFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('remaining') // 'remaining' | 'played' | 'all'
@@ -21,8 +21,8 @@ export default function SchedulePage() {
   const [exportingPoster, setExportingPoster] = useState(false)
   const posterRef = useRef(null)
 
-  const players = leagueData?.players || []
-  const matches = leagueData?.matches || []
+  const players = seasonPlayers || []
+  const matches = seasonMatches || []
   const fixtureHandicaps = leagueData?.fixtureHandicaps || {}
 
   const groups = useMemo(() => {

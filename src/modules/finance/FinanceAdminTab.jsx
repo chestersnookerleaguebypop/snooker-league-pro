@@ -6,7 +6,7 @@ import { useLeague } from '../../core/leagueContext'
 import DatePickerInput from '../../components/DatePickerInput'
 
 export default function FinanceAdminTab() {
-  const { league, leagueData, expiry, updateLeagueData } = useLeague()
+  const { league, leagueData, expiry, seasonRegistrations, selectedSeason, updateLeagueData } = useLeague()
   const finance = leagueData?.finance || { entryFee: 500, depositFee: 300, prizes: [], transactions: [] }
   const locked = expiry.isExpired
 
@@ -30,10 +30,15 @@ export default function FinanceAdminTab() {
 
   const prizes = finance.prizes || []
   const transactions = finance.transactions || []
-  const registrations = leagueData?.registrations || []
+  const registrations = seasonRegistrations || []
 
-  const approvedRegs = registrations.filter((r) => r.status === 'approved')
+  const approvedRegs = registrations.filter((r) => r.status === 'approved' && !r.depositRefunded)
   const totalDepositHeld = approvedRegs.reduce((acc, r) => acc + Number(r.deposit || 0), 0)
+  const carriedDepositHeld = approvedRegs
+    .filter((r) => r.depositCarriedOver)
+    .reduce((acc, r) => acc + Number(r.deposit || 0), 0)
+  const newDepositHeld = totalDepositHeld - carriedDepositHeld
+  const refundedCount = registrations.filter((r) => r.depositRefunded).length
   const pendingDeposit = registrations
     .filter((r) => r.status !== 'approved')
     .reduce((acc, r) => acc + Number(r.deposit || 0), 0)
@@ -169,11 +174,15 @@ export default function FinanceAdminTab() {
         <Col xs={6} md={6} lg>
           <div className="slp-card p-3 h-100" style={{ borderColor: 'rgba(56, 189, 248, 0.45)' }}>
             <div className="small slp-muted d-flex align-items-center gap-1">
-              <ShieldCheck size={14} className="text-info" /> ยอดเงินประกัน
+              <ShieldCheck size={14} className="text-info" /> ยอดเงินประกัน{selectedSeason ? ` (${selectedSeason})` : ''}
             </div>
             <div className="fw-bold fs-4 text-info mt-1">฿{totalDepositHeld.toLocaleString()}</div>
             <div style={{ fontSize: '0.7rem' }} className="slp-muted">
-              อนุมัติ {approvedRegs.length} คน{pendingDeposit > 0 ? ` • รอตรวจ ฿${pendingDeposit.toLocaleString()}` : ''}
+              {carriedDepositHeld > 0
+                ? `ใหม่ ฿${newDepositHeld.toLocaleString()} • 🔄 ยกยอด ฿${carriedDepositHeld.toLocaleString()}`
+                : `อนุมัติ ${approvedRegs.length} คน`}
+              {refundedCount > 0 ? ` • คืนแล้ว ${refundedCount}` : ''}
+              {pendingDeposit > 0 ? ` • รอตรวจ ฿${pendingDeposit.toLocaleString()}` : ''}
             </div>
           </div>
         </Col>

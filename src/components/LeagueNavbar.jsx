@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Container, Badge } from 'react-bootstrap'
+import { Container, Badge, Form } from 'react-bootstrap'
 import {
   Trophy, Calendar, FileText, Clock, Images, Coins, Award, Radio,
   Settings, Lock, Dices, Users, ChevronDown, ChevronUp
@@ -11,7 +11,7 @@ import { APP_VERSION } from '../core/version'
 import ClubLogo from '../modules/branding/ClubLogo'
 
 export default function LeagueNavbar() {
-  const { league, features, isAdmin } = useLeague()
+  const { league, features, isAdmin, seasons, selectedSeason, setSelectedSeason } = useLeague()
   const { lang, setLang, t } = useLang()
   const location = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -63,6 +63,22 @@ export default function LeagueNavbar() {
           </Link>
 
           <div className="d-flex align-items-center gap-2 flex-shrink-0">
+            {seasons.length > 1 && (
+              <Form.Select
+                size="sm"
+                className="slp-select py-1"
+                style={{ width: 'auto', maxWidth: 135, fontSize: '0.74rem', height: 30 }}
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(e.target.value)}
+                title="เลือกซีซั่นที่ต้องการดู"
+              >
+                {seasons.map((s) => (
+                  <option key={s.id || s.name} value={s.name}>
+                    {s.status === 'active' ? `🏆 ${s.name}` : `📁 ${s.name}`}
+                  </option>
+                ))}
+              </Form.Select>
+            )}
             {features.bilingual && (
               <button
                 type="button"

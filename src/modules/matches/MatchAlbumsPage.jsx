@@ -5,7 +5,7 @@ import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
 
 export default function MatchAlbumsPage() {
-  const { league, leagueData, features, updateLeagueData } = useLeague()
+  const { league, features, updateLeagueData, seasonPlayers, seasonAlbums, selectedSeason } = useLeague()
   // null = Folder Overview | 'ALL_RESULTS' = Master All-Results Album | <playerId> = Specific Player Folder
   const [selectedFolder, setSelectedFolder] = useState(null)
   const [previewPhoto, setPreviewPhoto] = useState(null)
@@ -22,8 +22,8 @@ export default function MatchAlbumsPage() {
     )
   }
 
-  const players = leagueData?.players || []
-  const albums = leagueData?.albums || []
+  const players = seasonPlayers || []
+  const albums = seasonAlbums || []
 
   const handleUploadPhoto = (e) => {
     const file = e.target.files?.[0]
@@ -35,7 +35,7 @@ export default function MatchAlbumsPage() {
       const newPhoto = {
         id: `alb_${Date.now().toString(36)}`,
         date: new Date().toISOString().slice(0, 10),
-        season: league.subtitle || 'Season 1',
+        season: selectedSeason || league.subtitle || 'Season 1',
         player1Id: p?.id || '',
         player2Id: '',
         title: uploadTitle.trim() || (p ? `ผลแข่ง ${p.name}` : 'รูปผลแข่งใหม่'),

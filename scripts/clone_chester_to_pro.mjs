@@ -1,9 +1,11 @@
 /**
- * READ-ONLY Chester League -> Snooker League Pro (New Supabase) Clone Script
- * ---------------------------------------------------------------------------
+ * READ-ONLY Chester League -> Snooker League Pro (New Supabase) Multi-Season Clone Script
+ * ---------------------------------------------------------------------------------------
  * SAFETY GUARANTEE:
  * - Reads ONLY from E:\snooker-league-chester\.env (strictly SELECT queries).
  * - NEVER modifies, updates, or deletes anything in Chester League DB!
+ * - Clones ALL historical seasons (Season 1, 2, 3, 4, ...) with isolated per-season `roster`
+ *   so old-season players never pollute the active season!
  * - Writes cloned data into the NEW Snooker League Pro Supabase (E:\snooker-league-pro\.env)
  *   under isolated league slug "/chester".
  *
@@ -32,6 +34,11 @@ function loadEnvFile(filePath) {
   return env
 }
 
+function seasonSortKey(name) {
+  const m = String(name || '').match(/(\d+)/)
+  return m ? Number(m[1]) : 0
+}
+
 const isDryRun = process.argv.includes('--dry-run')
 const CHESTER_ENV_PATH = 'E:\\snooker-league-chester\\.env'
 const PRO_ENV_PATH = path.resolve(process.cwd(), '.env')
@@ -57,10 +64,29 @@ if (!isDryRun) {
 
 const chesterDb = createClient(chesterEnv.VITE_SUPABASE_URL, chesterEnv.VITE_SUPABASE_ANON_KEY)
 
-async function main() {
-  console.log('🔍 กำลังอ่านข้อมูล Chester League (โหมด Read-Only 100%)...')
+async function fetchAllMatches() {
+  const all = []
+  const pageSize = 1000
+  let from = 0
+  while (true) {
+    const { data, error } = await chesterDb
+      .from('matches')
+      .select('id, match_date, player1_id, player2_id, player1_frames, player2_frames, highest_break_player_id, highest_break_score, season')
+      .order('match_date', { ascending: true })
+      .range(from, from + pageSize - 1)
+    if (error) throw new Error('อ่านตาราง matches ไม่สำเร็จ: ' + error.message)
+    if (!data || data.length === 0) break
+    all.push(...data)
+    if (data.length < pageSize) break
+    from += pageSize
+  }
+  return all
+}
 
-  // 1. Read players (exclude SYS system row)
+async function main() {
+  console.log('🔍 กำลังอ่านข้อมูล Chester League ทุกซีซั่นย้อนหลัง (โหมด Read-Only 100%)...')
+
+  // 1. Read ALL players (exclude SYS system row, keep inactive too for historical seasons!)
   const { data: rawPlayers, error: pErr } = await chesterDb
     .from('players')
     .select('id, name, short_code, group_name, handicap, coins_balance, is_active')
@@ -68,25 +94,20 @@ async function main() {
 
   if (pErr) throw new Error('อ่านตาราง players ไม่สำเร็จ: ' + pErr.message)
 
-  // 2. Read Season 4 matches
-  const { data: rawMatches, error: mErr } = await chesterDb
-    .from('matches')
-    .select('id, match_date, player1_id, player2_id, player1_frames, player2_frames, highest_break_player_id, highest_break_score, season')
-    .eq('season', 'Season 4')
-    .order('match_date', { ascending: true })
+  // 2. Read ALL matches across ALL seasons
+  const rawMatches = await fetchAllMatches()
 
-  if (mErr) throw new Error('อ่านตาราง matches ไม่สำเร็จ: ' + mErr.message)
-
-  // Compute each player's High Break from Season 4 matches
+  // Compute each player's All-Time High Break across matches
   const hbMap = {}
-  ;(rawMatches || []).forEach((m) => {
+  rawMatches.forEach((m) => {
     const pid = m.highest_break_player_id
     const score = Number(m.highest_break_score || 0)
     if (pid && score > (hbMap[pid] || 0)) hbMap[pid] = score
   })
 
+  // Master player list (all real players ever registered in Chester)
   const cleanPlayers = (rawPlayers || [])
-    .filter((p) => p.short_code !== 'SYS' && p.is_active !== false)
+    .filter((p) => p.short_code !== 'SYS')
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -98,25 +119,71 @@ async function main() {
       title: ''
     }))
 
-  const cleanMatches = (rawMatches || []).map((m) => ({
+  const playerMap = {}
+  cleanPlayers.forEach((p) => { playerMap[p.id] = p })
+
+  const cleanMatches = rawMatches.map((m) => ({
     id: m.id,
     date: (m.match_date || '').slice(0, 10),
     player1_id: m.player1_id,
     player2_id: m.player2_id,
     score1: Number(m.player1_frames || 0),
     score2: Number(m.player2_frames || 0),
-    season: m.season || 'Season 4'
+    season: (m.season || 'Season 1').trim()
   }))
 
-  // 3. Read today's appointments
+  // 3. Group matches by season and build exact per-season rosters!
+  const seasonGroups = {}
+  cleanMatches.forEach((m) => {
+    if (!seasonGroups[m.season]) {
+      seasonGroups[m.season] = { matches: [], playerIds: new Set(), minDate: m.date, maxDate: m.date }
+    }
+    const bucket = seasonGroups[m.season]
+    bucket.matches.push(m)
+    if (playerMap[m.player1_id]) bucket.playerIds.add(m.player1_id)
+    if (playerMap[m.player2_id]) bucket.playerIds.add(m.player2_id)
+    if (m.date && (!bucket.minDate || m.date < bucket.minDate)) bucket.minDate = m.date
+    if (m.date && (!bucket.maxDate || m.date > bucket.maxDate)) bucket.maxDate = m.date
+  })
+
+  // Sort seasons newest-first (e.g. Season 4, Season 3, Season 2, Season 1)
+  const sortedSeasonNames = Object.keys(seasonGroups).sort((a, b) => seasonSortKey(b) - seasonSortKey(a))
+  const latestSeasonName = sortedSeasonNames[0] || 'Season 4'
+
+  const cleanSeasons = sortedSeasonNames.map((sName, idx) => {
+    const info = seasonGroups[sName]
+    const roster = [...info.playerIds]
+      .map((pid) => {
+        const p = playerMap[pid]
+        return {
+          playerId: p.id,
+          group_name: p.group_name || 'A',
+          handicap: p.handicap || '0'
+        }
+      })
+      .sort((a, b) => (playerMap[a.playerId]?.name || '').localeCompare(playerMap[b.playerId]?.name || '', 'th'))
+
+    return {
+      id: `chester_s_${seasonSortKey(sName) || idx + 1}`,
+      name: sName,
+      status: idx === 0 ? 'active' : 'closed',
+      startDate: info.minDate || '2026-01-01',
+      closeDate: idx === 0 ? '' : (info.maxDate || ''),
+      minMatchPct: 90,
+      maxFrames: 3,
+      coinMode: 'reset',
+      startingCoins: 100,
+      roster,
+      withdrawn: []
+    }
+  })
+
+  // 4. Read today's appointments
   const today = new Date().toISOString().slice(0, 10)
   const { data: rawAppts } = await chesterDb
     .from('player_availability')
     .select('id, play_date, arrival_time, player_id')
     .gte('play_date', today)
-
-  const playerMap = {}
-  cleanPlayers.forEach((p) => { playerMap[p.id] = p })
 
   const cleanAppointments = (rawAppts || [])
     .filter((a) => playerMap[a.player_id])
@@ -132,9 +199,14 @@ async function main() {
       tableNo: ''
     }))
 
-  console.log(`✅ อ่านข้อมูล Chester สำเร็จ:`)
-  console.log(`   - นักกีฬา: ${cleanPlayers.length} คน`)
-  console.log(`   - ผลการแข่งขัน (Season 4): ${cleanMatches.length} แมตช์`)
+  console.log(`\n✅ อ่านข้อมูล Chester ครบทุกซีซั่นสำเร็จ:`)
+  console.log(`   - นักกีฬารวมทั้งหมด (Master): ${cleanPlayers.length} คน`)
+  console.log(`   - ผลการแข่งขันรวมทั้งหมด: ${cleanMatches.length} แมตช์`)
+  console.log(`   - แยกตามซีซั่น (${cleanSeasons.length} ซีซั่น):`)
+  cleanSeasons.forEach((s) => {
+    const mCount = seasonGroups[s.name]?.matches.length || 0
+    console.log(`     • ${s.name} [${s.status === 'active' ? 'กำลังแข่ง' : 'ปิดแล้ว'}]: นักกีฬา ${s.roster.length} คน | ${mCount} แมตช์ (${s.startDate} ~ ${s.closeDate || 'ปัจจุบัน'})`)
+  })
   console.log(`   - นัดหมายเข้าโต๊ะ: ${cleanAppointments.length} รายการ`)
 
   if (isDryRun) {
@@ -149,7 +221,7 @@ async function main() {
     id: leagueId,
     slug: 'chester',
     name: 'Snooker Chester League',
-    subtitle: 'Season 4 • Parallel Cloud Test',
+    subtitle: `${latestSeasonName} • Multi-Season Cloud`,
     package_id: 'advance',
     feature_overrides: {},
     expires_at: '2027-12-31',
@@ -174,6 +246,10 @@ async function main() {
   const { error: upLeagueErr } = await proDb.from('leagues').upsert(leagueConfig)
   if (upLeagueErr) throw new Error('สร้างลีค /chester บน Supabase ใหม่ไม่สำเร็จ: ' + upLeagueErr.message)
 
+  const latestRosterFirst = cleanSeasons[0]?.roster || []
+  const firstP1 = playerMap[latestRosterFirst[0]?.playerId]?.name || cleanPlayers[0]?.name || 'P1'
+  const firstP2 = playerMap[latestRosterFirst[1]?.playerId]?.name || cleanPlayers[1]?.name || 'P2'
+
   const { error: upBucketErr } = await proDb.from('league_buckets').upsert({
     league_id: leagueId,
     players: cleanPlayers,
@@ -184,16 +260,16 @@ async function main() {
     albums: [],
     registrations: [],
     finance: { entryFee: 1000, depositFee: 500, prizes: [], transactions: [] },
-    seasons: [{ id: 'chester_s4', name: 'Season 4', status: 'active', startDate: '2026-12-01', minMatchPct: 90, maxFrames: 3, withdrawn: [] }],
+    seasons: cleanSeasons,
     fixture_handicaps: {},
     knockout_draw: null,
-    live_match: { tableNo: 'Table 1', p1Name: cleanPlayers[0]?.name || 'P1', p2Name: cleanPlayers[1]?.name || 'P2', p1Frames: 0, p2Frames: 0, p1Break: 0, p2Break: 0, bestOf: 5 },
+    live_match: { tableNo: 'Table 1', p1Name: firstP1, p2Name: firstP2, p1Frames: 0, p2Frames: 0, p1Break: 0, p2Break: 0, bestOf: 5 },
     line_bot: { enabled: false, botName: 'น้องหงษ์ (รอเชื่อมต่อ)', channelConfigured: false, webhookUrl: '/api/webhook?league=chester' },
     updated_at: new Date().toISOString()
   })
   if (upBucketErr) throw new Error('อัปโหลดข้อมูลเข้า league_buckets ไม่สำเร็จ: ' + upBucketErr.message)
 
-  console.log('\n🎉 คัดลอกข้อมูล Chester Season 4 ขึ้น Supabase ใหม่ (/chester) สำเร็จ 100%!')
+  console.log(`\n🎉 คัดลอกข้อมูล Chester ครบทั้ง ${cleanSeasons.length} ซีซั่น (${cleanMatches.length} แมตช์) ขึ้น Supabase ใหม่ (/chester) สำเร็จ 100%!`)
   console.log('👉 เปิดทดสอบได้ที่: /chester (Admin: admin@chester.club / รหัส 1234)')
 }
 

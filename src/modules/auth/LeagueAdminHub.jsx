@@ -23,7 +23,19 @@ const COIN_REASON_PRESETS = ['โบนัสเข้าซ้อม', 'โบ�
 const TITLE_PRESETS = ['', '🔥 Hot Hand', '👑 King of Break', '💯 Century Maker', '🛡️ Iron Defense', '⚡ Giant Killer', '🧹 Clean Sweep']
 
 export default function LeagueAdminHub() {
-  const { league, leagueData, features, expiry, isAdmin, logoutAdmin, updateLeagueData } = useLeague()
+  const {
+    league,
+    leagueData,
+    features,
+    expiry,
+    isAdmin,
+    logoutAdmin,
+    updateLeagueData,
+    seasonPlayers,
+    seasonMatches,
+    activeSeasonObj,
+    selectedSeason
+  } = useLeague()
   const { t } = useLang()
   const [tab, setTab] = useState('branding')
 
@@ -70,9 +82,10 @@ export default function LeagueAdminHub() {
   if (!league) return null
   if (!isAdmin) return <Navigate to={`/${league.slug}/login`} replace />
 
-  const players = leagueData?.players || []
-  const matches = leagueData?.matches || []
-  const activeSeason = (leagueData?.seasons || []).find((s) => s.status === 'active') || (leagueData?.seasons || [])[0]
+  const players = seasonPlayers || []
+  const matches = seasonMatches || []
+  const activeSeason = activeSeasonObj || (leagueData?.seasons || []).find((s) => s.status === 'active') || (leagueData?.seasons || [])[0]
+  const currentSeasonName = selectedSeason || activeSeason?.name || league.subtitle || 'Season 1'
   const maxFrames = Number(activeSeason?.maxFrames || 3)
   const frameChoices = Array.from({ length: maxFrames + 1 }, (_, i) => i)
   const locked = expiry.isExpired
@@ -108,10 +121,20 @@ export default function LeagueAdminHub() {
       highBreak: Number(playerHB || 0),
       title: playerTitle.trim()
     }
-    updateLeagueData((prev) => ({
-      ...prev,
-      players: [...(prev.players || []), newPlayer]
-    }))
+    updateLeagueData((prev) => {
+      const nextSeasons = (prev.seasons || []).map((s) => {
+        if (s.name !== currentSeasonName || !Array.isArray(s.roster)) return s
+        return {
+          ...s,
+          roster: [...s.roster, { playerId: newPlayer.id, group_name: newPlayer.group_name, handicap: newPlayer.handicap }]
+        }
+      })
+      return {
+        ...prev,
+        players: [...(prev.players || []), newPlayer],
+        seasons: nextSeasons
+      }
+    })
     setPlayerName('')
     setPlayerHandicap('0')
     setPlayerHB('0')
@@ -139,7 +162,18 @@ export default function LeagueAdminHub() {
               avatarUrl: editingPlayer.avatarUrl || ''
             }
           : p
-      )
+      ),
+      seasons: (prev.seasons || []).map((s) => {
+        if (s.name !== currentSeasonName || !Array.isArray(s.roster)) return s
+        return {
+          ...s,
+          roster: s.roster.map((r) =>
+            r.playerId === editingPlayer.id
+              ? { ...r, group_name: editingPlayer.group_name || 'รอจับสาย', handicap: String(editingPlayer.handicap || '0').trim() }
+              : r
+          )
+        }
+      })
     }))
     toast.success(`บันทึกข้อมูล "${cleanName}" เรียบร้อย!`)
     setEditingPlayer(null)
@@ -180,7 +214,12 @@ export default function LeagueAdminHub() {
     if (locked) return
     updateLeagueData((prev) => ({
       ...prev,
-      players: (prev.players || []).map((p) => (p.id === id ? { ...p, handicap: nextHc } : p))
+      players: (prev.players || []).map((p) => (p.id === id ? { ...p, handicap: nextHc } : p)),
+      seasons: (prev.seasons || []).map((s) =>
+        s.name === currentSeasonName && Array.isArray(s.roster)
+          ? { ...s, roster: s.roster.map((r) => (r.playerId === id ? { ...r, handicap: nextHc } : r)) }
+          : s
+      )
     }))
     toast.success(`อัปเดตแต้มต่อเป็น "${nextHc}" เรียบร้อย`)
   }
@@ -213,7 +252,18 @@ export default function LeagueAdminHub() {
       }
       updateLeagueData((prev) => ({
         ...prev,
-        players: [...(prev.players || []), ...toAdd]
+        players: [...(prev.players || []), ...toAdd],
+        seasons: (prev.seasons || []).map((s) =>
+          s.name === currentSeasonName && Array.isArray(s.roster)
+            ? {
+                ...s,
+                roster: [
+                  ...s.roster,
+                  ...toAdd.map((p) => ({ playerId: p.id, group_name: p.group_name, handicap: p.handicap || '0' }))
+                ]
+              }
+            : s
+        )
       }))
       toast.success(`📥 นำเข้านักกีฬาสำเร็จ ${toAdd.length} คน${skipped > 0 ? ` (ข้ามชื่อซ้ำ ${skipped} คน)` : ''}!`)
     } catch (err) {
@@ -223,12 +273,20 @@ export default function LeagueAdminHub() {
 
   const handleDeletePlayer = (id, name) => {
     if (locked) return
-    if (!window.confirm(`ลบนักกีฬา "${name}" ออกจากลีคนี้ใช่หรือไม่?`)) return
+    const hasRoster = Array.isArray(activeSeason?.roster)
+    if (!window.confirm(hasRoster ? `นำ "${name}" ออกจาก ${currentSeasonName} ใช่หรือไม่? (ประวัติซีซั่นเก่ายังคงอยู่)` : `ลบนักกีฬา "${name}" ออกจากลีคนี้ใช่หรือไม่?`)) return
     updateLeagueData((prev) => ({
       ...prev,
-      players: (prev.players || []).filter((p) => p.id !== id)
+      players: hasRoster ? prev.players : (prev.players || []).filter((p) => p.id !== id),
+      seasons: hasRoster
+        ? (prev.seasons || []).map((s) =>
+            s.name === currentSeasonName && Array.isArray(s.roster)
+              ? { ...s, roster: s.roster.filter((r) => r.playerId !== id) }
+              : s
+          )
+        : prev.seasons
     }))
-    toast.success(`ลบ ${name} เรียบร้อย`)
+    toast.success(hasRoster ? `นำ ${name} ออกจาก ${currentSeasonName} เรียบร้อย` : `ลบ ${name} เรียบร้อย`)
   }
 
   const handleManualCoinAdjust = (e) => {
@@ -278,7 +336,7 @@ export default function LeagueAdminHub() {
       player2_id: p2Id,
       score1: Number(s1),
       score2: Number(s2),
-      season: league.subtitle || 'Season 1'
+      season: currentSeasonName
     }
     updateLeagueData((prev) => ({
       ...prev,

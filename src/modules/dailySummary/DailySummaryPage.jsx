@@ -6,9 +6,9 @@ import { useLeague } from '../../core/leagueContext'
 import DatePickerInput from '../../components/DatePickerInput'
 
 export default function DailySummaryPage() {
-  const { league, leagueData, features } = useLeague()
-  const players = leagueData?.players || []
-  const matches = leagueData?.matches || []
+  const { league, features, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
+  const players = seasonPlayers || []
+  const matches = seasonMatches || []
 
   const [viewScope, setViewScope] = useState('daily') // 'daily' | 'all'
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -90,7 +90,7 @@ export default function DailySummaryPage() {
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
             <h5 className="fw-bold mb-1 d-flex align-items-center gap-2">
-              <FileText size={18} className="slp-primary-text" /> สรุปผลการแข่งขัน ({visibleMatches.length} แมตช์)
+              <FileText size={18} className="slp-primary-text" /> สรุปผลการแข่งขัน {selectedSeason ? `(${selectedSeason})` : ''} — {visibleMatches.length} แมตช์
             </h5>
             <div className="small slp-muted">เลือกดูผลแข่งรายวันหรือทั้งหมด พร้อมคัดลอก/แชร์ส่งเข้ากลุ่ม LINE ได้ทันที</div>
           </div>

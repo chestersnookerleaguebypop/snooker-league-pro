@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Row, Col, Form, Button, Badge, Alert, Modal } from 'react-bootstrap'
-import { CheckCircle2, Trash2, UserPlus, Lock, Upload, Receipt, Eye } from 'lucide-react'
+import { CheckCircle2, Trash2, UserPlus, Lock, Upload, Receipt, Eye, RefreshCw, Undo2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
 
 export default function RegistrationAdminTab() {
-  const { league, leagueData, features, expiry, updateLeagueData } = useLeague()
+  const { league, leagueData, features, expiry, selectedSeason, activeSeasonObj, seasonRegistrations, updateLeagueData } = useLeague()
   const financeCfg = leagueData?.finance || { entryFee: 500, depositFee: 300 }
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -27,10 +27,13 @@ export default function RegistrationAdminTab() {
     )
   }
 
-  const registrations = leagueData?.registrations || []
+  const registrations = seasonRegistrations || []
   const locked = expiry.isExpired
   const totalDeposit = registrations
-    .filter((r) => r.status === 'approved')
+    .filter((r) => r.status === 'approved' && !r.depositRefunded)
+    .reduce((acc, r) => acc + Number(r.deposit || 0), 0)
+  const carriedDeposit = registrations
+    .filter((r) => r.status === 'approved' && !r.depositRefunded && r.depositCarriedOver)
     .reduce((acc, r) => acc + Number(r.deposit || 0), 0)
 
   const readImageFile = (file, onDone) => {
@@ -73,11 +76,14 @@ export default function RegistrationAdminTab() {
     if (!name.trim()) return
     const item = {
       id: `reg_${Date.now().toString(36)}`,
+      season: selectedSeason || activeSeasonObj?.name || 'Season 1',
       name: name.trim(),
       phone: phone.trim() || '-',
       group,
       entryFee: Number(entryFee || 0),
       deposit: Number(deposit || 0),
+      depositCarriedOver: false,
+      depositRefunded: false,
       slipUrl: slipUrl || '',
       status: 'pending',
       date: new Date().toISOString().slice(0, 10)
@@ -95,15 +101,16 @@ export default function RegistrationAdminTab() {
   const handleApprove = (reg) => {
     if (locked) return
     updateLeagueData((prev) => {
-      const exists = (prev.players || []).some(
+      const existingPlayer = (prev.players || []).find(
         (p) => p.name.trim().toLowerCase() === reg.name.trim().toLowerCase()
       )
-      const nextPlayers = exists
+      const newPlayerId = existingPlayer ? existingPlayer.id : `p_${Date.now().toString(36)}`
+      const nextPlayers = existingPlayer
         ? prev.players
         : [
             ...(prev.players || []),
             {
-              id: `p_${Date.now().toString(36)}`,
+              id: newPlayerId,
               name: reg.name,
               short_code: reg.name.slice(0, 3).toUpperCase(),
               group_name: reg.group || 'รอจับสาย',
@@ -113,6 +120,15 @@ export default function RegistrationAdminTab() {
               title: ''
             }
           ]
+      const targetSeasonName = reg.season || selectedSeason || activeSeasonObj?.name
+      const nextSeasons = (prev.seasons || []).map((s) => {
+        if (s.name !== targetSeasonName || !Array.isArray(s.roster)) return s
+        if (s.roster.some((entry) => entry.playerId === newPlayerId)) return s
+        return {
+          ...s,
+          roster: [...s.roster, { playerId: newPlayerId, group_name: reg.group || 'รอจับสาย', handicap: existingPlayer?.handicap || '0' }]
+        }
+      })
       const feeAmt = Number(reg.entryFee ?? prev.finance?.entryFee ?? 0)
       const nextFinance = prev.finance || { entryFee: 500, depositFee: 300, prizes: [], transactions: [] }
       const nextTransactions =
@@ -123,7 +139,7 @@ export default function RegistrationAdminTab() {
                 date: new Date().toISOString().slice(0, 10),
                 type: 'income',
                 category: 'ค่าสมัคร',
-                title: `ค่าสมัคร: ${reg.name} (${reg.group === 'รอจับสาย' ? 'รอจับสาย' : `สาย ${reg.group}`})`,
+                title: `ค่าสมัคร${reg.depositCarriedOver ? ' (ยกยอดประกัน)' : ''}: ${reg.name} (${reg.group === 'รอจับสาย' ? 'รอจับสาย' : `สาย ${reg.group}`})`,
                 amount: feeAmt
               },
               ...(nextFinance.transactions || [])
@@ -133,6 +149,7 @@ export default function RegistrationAdminTab() {
       return {
         ...prev,
         players: nextPlayers,
+        seasons: nextSeasons,
         finance: { ...nextFinance, transactions: nextTransactions },
         registrations: (prev.registrations || []).map((r) =>
           r.id === reg.id ? { ...r, status: 'approved' } : r
@@ -140,6 +157,18 @@ export default function RegistrationAdminTab() {
       }
     })
     toast.success(`อนุมัติ "${reg.name}" และเพิ่มเข้าตารางนักกีฬาอัตโนมัติแล้ว!`)
+  }
+
+  const handleToggleRefundDeposit = (reg) => {
+    if (locked) return
+    const nextRefunded = !reg.depositRefunded
+    updateLeagueData((prev) => ({
+      ...prev,
+      registrations: (prev.registrations || []).map((r) =>
+        r.id === reg.id ? { ...r, depositRefunded: nextRefunded } : r
+      )
+    }))
+    toast.success(nextRefunded ? `บันทึกคืนเงินประกันให้ "${reg.name}" แล้ว` : `ยกเลิกสถานะคืนเงินประกันของ "${reg.name}"`)
   }
 
   const handleDelete = (id) => {
@@ -155,9 +184,12 @@ export default function RegistrationAdminTab() {
     <div className="slp-card p-3 p-md-4">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <div>
-          <h5 className="fw-bold mb-0">📝 รับสมัคร &amp; แนบสลิปเงินประกัน ({registrations.length} รายการ)</h5>
+          <h5 className="fw-bold mb-0">
+            📝 รับสมัคร &amp; แนบสลิปเงินประกัน ({registrations.length} รายการ){selectedSeason ? ` • ${selectedSeason}` : ''}
+          </h5>
           <div className="small slp-muted">
-            ยอดเงินประกันที่อนุมัติแล้ว: <strong className="slp-accent-text">฿{totalDeposit.toLocaleString()}</strong>
+            ยอดเงินประกันคงถืออยู่: <strong className="slp-accent-text">฿{totalDeposit.toLocaleString()}</strong>
+            {carriedDeposit > 0 && <span className="ms-2 text-info">(🔄 ยกยอดมา ฿{carriedDeposit.toLocaleString()})</span>}
           </div>
         </div>
       </div>
@@ -251,9 +283,22 @@ export default function RegistrationAdminTab() {
                     <Badge bg={r.status === 'approved' ? 'success' : 'warning'} text={r.status === 'approved' ? 'light' : 'dark'}>
                       {r.status === 'approved' ? 'อนุมัติแล้ว' : 'รอตรวจสลิป'}
                     </Badge>
+                    {r.depositCarriedOver && (
+                      <Badge bg="info" text="dark" className="d-inline-flex align-items-center gap-1">
+                        <RefreshCw size={10} /> ยกยอดเงินประกัน
+                      </Badge>
+                    )}
+                    {r.depositRefunded && (
+                      <Badge bg="secondary">💸 คืนเงินประกันแล้ว</Badge>
+                    )}
                   </div>
                   <div className="small slp-muted mt-1">
                     โทร {r.phone} • ค่าสมัคร ฿{Number(r.entryFee ?? financeCfg.entryFee ?? 0).toLocaleString()} • เงินประกัน ฿{Number(r.deposit || 0).toLocaleString()}
+                    {r.depositCarriedOver && (
+                      <span className="text-info fw-semibold ms-1">
+                        (ยอดโอนจริง: ฿{Number(r.entryFee ?? financeCfg.entryFee ?? 0).toLocaleString()} เฉพาะค่าสมัคร)
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -280,6 +325,18 @@ export default function RegistrationAdminTab() {
                 {r.status !== 'approved' && (
                   <Button size="sm" variant="success" disabled={locked} onClick={() => handleApprove(r)}>
                     <CheckCircle2 size={14} className="me-1" /> อนุมัติเข้าลีค
+                  </Button>
+                )}
+                {r.status === 'approved' && Number(r.deposit || 0) > 0 && (
+                  <Button
+                    size="sm"
+                    variant={r.depositRefunded ? 'outline-secondary' : 'outline-warning'}
+                    disabled={locked}
+                    className="d-inline-flex align-items-center gap-1"
+                    onClick={() => handleToggleRefundDeposit(r)}
+                    title="บันทึกการคืนเงินประกันให้นักกีฬาที่ไม่ได้เล่นต่อ"
+                  >
+                    <Undo2 size={13} /> {r.depositRefunded ? 'ยกเลิกคืนประกัน' : 'คืนเงินประกัน'}
                   </Button>
                 )}
                 <Button size="sm" variant="outline-danger" disabled={locked} onClick={() => handleDelete(r.id)}>

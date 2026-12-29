@@ -1,8 +1,20 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.4.6'
-export const APP_RELEASE_DATE = '2026-12-27'
+export const APP_VERSION = '1.5.0'
+export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.0',
+    date: '2026-12-29',
+    title: 'Multi-Season Architecture, Season Rollover Wizard (Coin Policy & Deposit Carry-Over) & Full Chester Historical Clone',
+    changes: [
+      'แยกข้อมูลนักกีฬา, ผลการแข่งขัน, การรับสมัคร, และอัลบั้มรูปตามรายซีซั่นชัดเจนผ่าน Season Roster — ไม่มีปัญหานักกีฬาซีซั่นเก่าปนกับซีซั่นปัจจุบัน 100%',
+      'เพิ่ม Dropdown สลับดูซีซั่นย้อนหลัง (🏆 Season X ▾) บนแถบหัวเว็บ ดูตารางคะแนน, ตารางแข่ง, สรุปรายวัน, สถิติ และทำเนียบแชมป์ทุกซีซั่น (Hall of Fame) ย้อนหลังได้ครบ',
+      'เพิ่ม Season Rollover Wizard ในหน้า Admin จัดการซีซั่น: เลือกนโยบายคอยน์เมื่อขึ้นซีซั่นใหม่ได้ (รีเซ็ตเริ่มใหม่ vs ยกยอดสะสมต่อ), ติ๊กเลือกนักกีฬาที่เล่นต่อ/ไม่เล่นต่อเป็นรายคน, และติ๊ก "🔄 ยกยอดเงินประกันมาต่อ" เพื่อให้คนที่เล่นต่อจ่ายเฉพาะค่าสมัครอย่างเดียว',
+      'เพิ่มป้าย "🔄 ยกยอดเงินประกัน" และปุ่ม "💸 คืนเงินประกัน" ในหน้าผู้สมัคร พร้อมแยกยอดเงินประกันใหม่ vs เงินประกันยกยอดในหน้าการเงิน',
+      'อัปเกรดสคริปต์ดึงข้อมูล Chester League (Read-Only 100%) ให้โคลนครบทั้ง 4 ซีซั่นย้อนหลัง (Season 4, Season 3, Season 1, ลีคเก่า รวม 931 แมตช์) ขึ้น Cloud /chester เรียบร้อย'
+    ]
+  },
   {
     version: '1.4.6',
     date: '2026-12-29',

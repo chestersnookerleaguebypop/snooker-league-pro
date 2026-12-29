@@ -1,41 +1,193 @@
-import { useState } from 'react'
-import { Row, Col, Form, Button, Badge } from 'react-bootstrap'
-import { Calendar, PlusCircle, SlidersHorizontal } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Row, Col, Form, Button, Badge, Modal } from 'react-bootstrap'
+import { Calendar, PlusCircle, SlidersHorizontal, RefreshCw, Coins, CheckCircle2, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
+import { computeStandings } from '../../core/rule15'
 
 const FRAME_OPTIONS = [2, 3, 4, 5, 6, 7, 9, 10]
 
 export default function SeasonsAdminTab() {
-  const { league, leagueData, expiry, updateLeagueData } = useLeague()
+  const {
+    league,
+    leagueData,
+    features,
+    expiry,
+    seasons,
+    selectedSeason,
+    setSelectedSeason,
+    seasonPlayers,
+    seasonMatches,
+    updateLeagueData
+  } = useLeague()
+
+  const [showWizard, setShowWizard] = useState(false)
   const [seasonName, setSeasonName] = useState('')
   const [minPct, setMinPct] = useState('90')
   const [newMaxFrames, setNewMaxFrames] = useState('3')
+  const [coinMode, setCoinMode] = useState('reset') // 'reset' | 'carry_over'
+  const [startingCoins, setStartingCoins] = useState('100')
+  const [closePrevSeason, setClosePrevSeason] = useState(true)
+  const [continuingMap, setContinuingMap] = useState({})
+  const [carryDepositMap, setCarryDepositMap] = useState({})
+
+  const locked = expiry.isExpired
+  const financeCfg = leagueData?.finance || { entryFee: 500, depositFee: 300 }
+  const entryFee = Number(financeCfg.entryFee ?? 500)
+  const depositFee = Number(financeCfg.depositFee ?? 300)
+
+  const currentStandingsMap = useMemo(() => {
+    const map = {}
+    computeStandings(seasonPlayers, seasonMatches).forEach((row) => {
+      map[row.id] = row
+    })
+    return map
+  }, [seasonPlayers, seasonMatches])
 
   if (!league) return null
-  const seasons = leagueData?.seasons || []
-  const locked = expiry.isExpired
 
-  const handleAddSeason = (e) => {
+  const openWizard = () => {
+    if (locked) return toast.error('ซอฟต์แวร์หมดอายุ กรุณาต่ออายุก่อนแก้ไข')
+    setSeasonName(`Season ${seasons.length + 1}`)
+    setMinPct('90')
+    setNewMaxFrames(String(seasons[0]?.maxFrames || 3))
+    setCoinMode('reset')
+    setStartingCoins('100')
+    setClosePrevSeason(true)
+
+    const nextCont = {}
+    const nextCarry = {}
+    seasonPlayers.forEach((p) => {
+      nextCont[p.id] = true
+      nextCarry[p.id] = true
+    })
+    setContinuingMap(nextCont)
+    setCarryDepositMap(nextCarry)
+    setShowWizard(true)
+  }
+
+  const continuingList = seasonPlayers.filter((p) => continuingMap[p.id])
+  const optOutList = seasonPlayers.filter((p) => !continuingMap[p.id])
+  const carryDepositCount = continuingList.filter((p) => carryDepositMap[p.id]).length
+
+  const handleToggleAllContinue = (val) => {
+    const nextCont = {}
+    const nextCarry = { ...carryDepositMap }
+    seasonPlayers.forEach((p) => {
+      nextCont[p.id] = val
+      if (val && nextCarry[p.id] === undefined) nextCarry[p.id] = true
+    })
+    setContinuingMap(nextCont)
+    setCarryDepositMap(nextCarry)
+  }
+
+  const handleToggleAllCarryDeposit = (val) => {
+    const nextCarry = {}
+    seasonPlayers.forEach((p) => {
+      nextCarry[p.id] = val
+    })
+    setCarryDepositMap(nextCarry)
+  }
+
+  const handleCreateSeason = (e) => {
     e.preventDefault()
     if (locked) return toast.error('ซอฟต์แวร์หมดอายุ กรุณาต่ออายุก่อนแก้ไข')
-    if (!seasonName.trim()) return
-    const next = {
+    const cleanName = seasonName.trim()
+    if (!cleanName) return
+    if (seasons.some((s) => s.name.trim().toLowerCase() === cleanName.toLowerCase())) {
+      return toast.error(`มีชื่อซีซั่น "${cleanName}" อยู่แล้ว กรุณาใช้ชื่ออื่น`)
+    }
+
+    const today = new Date().toISOString().slice(0, 10)
+    const nowStamp = `${today} ${new Date().toTimeString().slice(0, 5)}`
+    const startCoinVal = Math.max(0, Number(startingCoins || 0))
+
+    const newRoster = continuingList.map((p) => ({
+      playerId: p.id,
+      group_name: p.group_name || 'A',
+      handicap: p.handicap || '0'
+    }))
+
+    const newSeasonObj = {
       id: `sea_${Date.now().toString(36)}`,
-      name: seasonName.trim(),
+      name: cleanName,
       status: 'active',
-      startDate: new Date().toISOString().slice(0, 10),
+      startDate: today,
       closeDate: '',
       minMatchPct: Number(minPct || 90),
       maxFrames: Number(newMaxFrames || 3),
+      coinMode,
+      startingCoins: startCoinVal,
+      roster: newRoster,
       withdrawn: []
     }
-    updateLeagueData((prev) => ({
-      ...prev,
-      seasons: [next, ...(prev.seasons || [])]
-    }))
-    setSeasonName('')
-    toast.success(`สร้างซีซั่น "${next.name}" (สูงสุด ${next.maxFrames} เฟรม) เรียบร้อย!`)
+
+    const carryRegs = continuingList
+      .filter((p) => carryDepositMap[p.id])
+      .map((p, idx) => ({
+        id: `reg_carry_${Date.now().toString(36)}_${idx}`,
+        season: cleanName,
+        playerId: p.id,
+        name: p.name,
+        phone: '-',
+        group: p.group_name || 'A',
+        entryFee,
+        deposit: depositFee,
+        depositCarriedOver: true,
+        depositRefunded: false,
+        amountDue: entryFee,
+        slipUrl: '',
+        status: 'pending',
+        date: today
+      }))
+
+    const continuingIdSet = new Set(continuingList.map((p) => p.id))
+
+    updateLeagueData((prev) => {
+      const prevSeasons = (prev.seasons || []).map((s) =>
+        closePrevSeason && s.status === 'active'
+          ? { ...s, status: 'closed', closeDate: s.closeDate || today }
+          : s
+      )
+
+      let nextPlayers = prev.players || []
+      const newCoinLogs = []
+
+      if (features.coins && coinMode === 'reset' && continuingList.length > 0) {
+        nextPlayers = nextPlayers.map((p) => {
+          if (!continuingIdSet.has(p.id)) return p
+          const oldBal = Number(p.coins || 0)
+          const delta = startCoinVal - oldBal
+          if (delta !== 0) {
+            newCoinLogs.push({
+              id: `cl_sea_${Date.now().toString(36)}_${p.id.slice(-4)}`,
+              time: nowStamp,
+              playerId: p.id,
+              playerName: p.name,
+              delta,
+              balanceAfter: startCoinVal,
+              reason: `รีเซ็ตคอยน์เริ่ม ${cleanName}`,
+              matchTitle: `เปิดซีซั่น ${cleanName}`
+            })
+          }
+          return { ...p, coins: startCoinVal }
+        })
+      }
+
+      return {
+        ...prev,
+        players: nextPlayers,
+        seasons: [newSeasonObj, ...prevSeasons],
+        registrations: [...carryRegs, ...(prev.registrations || [])],
+        coinLogs: [...newCoinLogs, ...(prev.coinLogs || [])].slice(0, 200)
+      }
+    })
+
+    setSelectedSeason(cleanName)
+    setShowWizard(false)
+    toast.success(
+      `🎉 เปิด "${cleanName}" สำเร็จ! (เล่นต่อ ${continuingList.length} คน • ยกยอดเงินประกัน ${carryDepositCount} คน)`
+    )
   }
 
   const toggleStatus = (id) => {
@@ -63,69 +215,50 @@ export default function SeasonsAdminTab() {
 
   return (
     <div className="slp-card p-3 p-md-4">
-      <h5 className="fw-bold mb-3 d-flex align-items-center gap-2">
-        <Calendar size={18} className="slp-primary-text" /> จัดการซีซั่น &amp; กติกา (จำนวนเฟรม / เกณฑ์ 90%)
-      </h5>
-
-      <Form onSubmit={handleAddSeason} className="mb-4">
-        <Row className="g-2 align-items-end">
-          <Col xs={12} sm={4}>
-            <Form.Label className="small fw-semibold">ชื่อซีซั่นใหม่</Form.Label>
-            <Form.Control
-              className="slp-input"
-              placeholder="เช่น Season 2"
-              value={seasonName}
-              onChange={(e) => setSeasonName(e.target.value)}
-              disabled={locked}
-              required
-            />
-          </Col>
-          <Col xs={6} sm={3}>
-            <Form.Label className="small fw-semibold">เฟรมสูงสุดต่อแมตช์</Form.Label>
-            <Form.Select
-              className="slp-select"
-              value={newMaxFrames}
-              onChange={(e) => setNewMaxFrames(e.target.value)}
-              disabled={locked}
-            >
-              {FRAME_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  0–{n} เฟรม (ชนะ {n} เฟรม)
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-          <Col xs={6} sm={2}>
-            <Form.Label className="small fw-semibold">เกณฑ์ขั้นต่ำ (%)</Form.Label>
-            <Form.Control
-              type="number"
-              min="50"
-              max="100"
-              className="slp-input"
-              value={minPct}
-              onChange={(e) => setMinPct(e.target.value)}
-              disabled={locked}
-            />
-          </Col>
-          <Col xs={12} sm={3}>
-            <Button type="submit" className="slp-btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1" disabled={locked}>
-              <PlusCircle size={14} /> สร้างซีซั่น
-            </Button>
-          </Col>
-        </Row>
-      </Form>
+      <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h5 className="fw-bold mb-0 d-flex align-items-center gap-2">
+            <Calendar size={18} className="slp-primary-text" /> จัดการซีซั่น &amp; กติกา (Multi-Season)
+          </h5>
+          <div className="small slp-muted">
+            แยกนักกีฬา ผลการแข่งขัน และเงินประกันชัดเจนทุกซีซั่น พร้อมระบบยกยอดนักกีฬาและเงินประกันข้ามซีซั่น
+          </div>
+        </div>
+        <Button
+          className="slp-btn-primary d-inline-flex align-items-center gap-2"
+          disabled={locked}
+          onClick={openWizard}
+        >
+          <PlusCircle size={15} /> เปิดซีซั่นใหม่ (Rollover Wizard)
+        </Button>
+      </div>
 
       <div className="d-flex flex-column gap-2">
         {seasons.map((s) => {
           const curFrames = Number(s.maxFrames || 3)
+          const isViewing = s.name === selectedSeason
+          const rosterCount = Array.isArray(s.roster) ? s.roster.length : (leagueData?.players || []).length
           return (
-            <div key={s.id} className="slp-card-alt p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div
+              key={s.id}
+              className="slp-card-alt p-3 d-flex justify-content-between align-items-center flex-wrap gap-3"
+              style={isViewing ? { borderColor: 'var(--slp-primary)' } : undefined}
+            >
               <div>
                 <div className="d-flex align-items-center gap-2 flex-wrap">
                   <strong>{s.name}</strong>
                   <Badge bg={s.status === 'active' ? 'success' : 'secondary'}>
                     {s.status === 'active' ? 'กำลังแข่งขัน' : 'ปิดซีซั่นแล้ว'}
                   </Badge>
+                  {isViewing && <Badge bg="info" text="dark">กำลังแสดงผล</Badge>}
+                  <Badge bg="dark" className="d-inline-flex align-items-center gap-1">
+                    <Users size={11} /> {rosterCount} คน
+                  </Badge>
+                  {s.coinMode && (
+                    <Badge bg="warning" text="dark" className="d-inline-flex align-items-center gap-1">
+                      <Coins size={11} /> {s.coinMode === 'carry_over' ? 'ยกยอดคอยน์' : `รีเซ็ต ${s.startingCoins ?? 100} Coins`}
+                    </Badge>
+                  )}
                 </div>
                 <div className="small slp-muted mt-1">
                   เริ่ม {s.startDate || '-'} • เกณฑ์ขั้นต่ำ {s.minMatchPct || 90}% • ตัวเลือกเฟรมหน้าบันทึกผล: <strong className="slp-primary-text">0–{curFrames} เฟรม</strong>
@@ -133,6 +266,11 @@ export default function SeasonsAdminTab() {
               </div>
 
               <div className="d-flex align-items-center gap-2 flex-wrap">
+                {!isViewing && (
+                  <Button size="sm" variant="outline-info" onClick={() => { setSelectedSeason(s.name); toast.success(`สลับไปดูข้อมูล ${s.name}`) }}>
+                    เลือกดูซีซั่นนี้
+                  </Button>
+                )}
                 <div className="d-flex align-items-center gap-1">
                   <SlidersHorizontal size={14} className="slp-muted" />
                   <Form.Select
@@ -156,6 +294,181 @@ export default function SeasonsAdminTab() {
           )
         })}
       </div>
+
+      {/* Season Rollover Wizard Modal */}
+      <Modal show={showWizard} onHide={() => setShowWizard(false)} size="lg" centered scrollable>
+        <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
+          <Modal.Title className="fs-6 fw-bold d-flex align-items-center gap-2">
+            <RefreshCw size={17} className="slp-primary-text" /> เปิดซีซั่นใหม่ (Season Rollover Wizard)
+          </Modal.Title>
+        </Modal.Header>
+        <Form onSubmit={handleCreateSeason}>
+          <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)' }} className="d-flex flex-column gap-3">
+            {/* Step 1: Season Rules & Coin Policy */}
+            <div className="slp-card-alt p-3">
+              <div className="fw-bold small slp-primary-text mb-2">1. ตั้งค่าซีซั่นใหม่ &amp; นโยบายคอยน์</div>
+              <Row className="g-2">
+                <Col xs={12} sm={5}>
+                  <Form.Label className="small fw-semibold">ชื่อซีซั่นใหม่</Form.Label>
+                  <Form.Control
+                    className="slp-input"
+                    value={seasonName}
+                    onChange={(e) => setSeasonName(e.target.value)}
+                    placeholder="เช่น Season 5"
+                    required
+                  />
+                </Col>
+                <Col xs={7} sm={4}>
+                  <Form.Label className="small fw-semibold">เฟรมสูงสุดต่อแมตช์</Form.Label>
+                  <Form.Select className="slp-select" value={newMaxFrames} onChange={(e) => setNewMaxFrames(e.target.value)}>
+                    {FRAME_OPTIONS.map((n) => (
+                      <option key={n} value={n}>0–{n} เฟรม</option>
+                    ))}
+                  </Form.Select>
+                </Col>
+                <Col xs={5} sm={3}>
+                  <Form.Label className="small fw-semibold">เกณฑ์ขั้นต่ำ (%)</Form.Label>
+                  <Form.Control type="number" min="50" max="100" className="slp-input" value={minPct} onChange={(e) => setMinPct(e.target.value)} />
+                </Col>
+
+                {features.coins && (
+                  <>
+                    <Col xs={12} sm={8}>
+                      <Form.Label className="small fw-semibold">🪙 นโยบายคอยน์เมื่อขึ้นซีซั่นใหม่</Form.Label>
+                      <Form.Select className="slp-select" value={coinMode} onChange={(e) => setCoinMode(e.target.value)}>
+                        <option value="reset">🔄 รีเซ็ตคอยน์ใหม่ทั้งหมด (เริ่มเท่ากันทุกคน)</option>
+                        <option value="carry_over">💰 ยกยอดคอยน์จากซีซั่นเดิมมาสะสมต่อ</option>
+                      </Form.Select>
+                    </Col>
+                    {coinMode === 'reset' && (
+                      <Col xs={12} sm={4}>
+                        <Form.Label className="small fw-semibold">คอยน์เริ่มต้น (Coins)</Form.Label>
+                        <Form.Control type="number" min="0" className="slp-input" value={startingCoins} onChange={(e) => setStartingCoins(e.target.value)} />
+                      </Col>
+                    )}
+                  </>
+                )}
+
+                <Col xs={12}>
+                  <Form.Check
+                    type="switch"
+                    id="close-prev-season"
+                    label="ปิดสถานะซีซั่นเดิมเป็น 'ปิดซีซั่นแล้ว' อัตโนมัติ (ข้อมูลเก่ายังเปิดดูย้อนหลังได้ครบ)"
+                    checked={closePrevSeason}
+                    onChange={(e) => setClosePrevSeason(e.target.checked)}
+                    className="small mt-1"
+                  />
+                </Col>
+              </Row>
+            </div>
+
+            {/* Step 2: Select Continuing Players & Deposit Carry-Over */}
+            <div className="slp-card-alt p-3">
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div>
+                  <div className="fw-bold small slp-primary-text">
+                    2. คัดเลือกนักกีฬาที่จะเล่นต่อจาก {selectedSeason || 'ซีซั่นปัจจุบัน'} ({seasonPlayers.length} คน)
+                  </div>
+                  <div style={{ fontSize: '0.75rem' }} className="slp-muted">
+                    คนที่ติ๊ก <strong>ยกยอดเงินประกัน</strong> จะถูกสร้างใบสมัครซีซั่นใหม่อัตโนมัติ โดยจ่ายเฉพาะค่าสมัคร ฿{entryFee.toLocaleString()} (ไม่ต้องโอนเงินประกัน ฿{depositFee.toLocaleString()} ซ้ำ)
+                  </div>
+                </div>
+                {seasonPlayers.length > 0 && (
+                  <div className="d-flex gap-1 flex-wrap">
+                    <Button size="sm" variant="outline-success" className="py-0 px-2" style={{ fontSize: '0.74rem' }} onClick={() => handleToggleAllContinue(true)}>
+                      เล่นต่อทั้งหมด
+                    </Button>
+                    <Button size="sm" variant="outline-secondary" className="py-0 px-2" style={{ fontSize: '0.74rem' }} onClick={() => handleToggleAllContinue(false)}>
+                      ล้างทั้งหมด
+                    </Button>
+                    <Button size="sm" variant="outline-info" className="py-0 px-2" style={{ fontSize: '0.74rem' }} onClick={() => handleToggleAllCarryDeposit(true)}>
+                      ยกยอดประกันทุกคน
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {seasonPlayers.length === 0 ? (
+                <div className="small slp-muted text-center py-3">ยังไม่มีนักกีฬาในซีซั่นเดิม — สามารถสร้างซีซั่นว่างๆ แล้วเพิ่มนักกีฬาใหม่ได้ทันที</div>
+              ) : (
+                <div className="d-flex flex-column gap-1" style={{ maxHeight: 280, overflowY: 'auto' }}>
+                  {seasonPlayers.map((p) => {
+                    const isCont = Boolean(continuingMap[p.id])
+                    const isCarry = Boolean(carryDepositMap[p.id])
+                    const st = currentStandingsMap[p.id]
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-2 rounded d-flex justify-content-between align-items-center flex-wrap gap-2"
+                        style={{
+                          background: isCont ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.06)',
+                          border: `1px solid ${isCont ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.2)'}`
+                        }}
+                      >
+                        <div className="d-flex align-items-center gap-2">
+                          <Form.Check
+                            type="checkbox"
+                            checked={isCont}
+                            onChange={(e) => setContinuingMap((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                            label={
+                              <span className="small">
+                                <strong>{p.name}</strong>{' '}
+                                <Badge bg="secondary" style={{ fontSize: '0.68rem' }}>สาย {p.group_name}</Badge>{' '}
+                                {st && (
+                                  <span className="slp-muted" style={{ fontSize: '0.72rem' }}>
+                                    (แข่งแล้ว {st.played} แมตช์)
+                                  </span>
+                                )}
+                              </span>
+                            }
+                          />
+                        </div>
+
+                        {isCont ? (
+                          <Form.Check
+                            type="checkbox"
+                            id={`carry-${p.id}`}
+                            checked={isCarry}
+                            onChange={(e) => setCarryDepositMap((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                            label={
+                              <span style={{ fontSize: '0.76rem' }} className={isCarry ? 'text-info fw-semibold' : 'slp-muted'}>
+                                🔄 ยกยอดเงินประกัน (จ่ายเฉพาะ ฿{entryFee.toLocaleString()})
+                              </span>
+                            }
+                          />
+                        ) : (
+                          <Badge bg="danger" style={{ fontSize: '0.7rem' }}>
+                            ❌ ไม่เล่นต่อ (รอคืนเงินประกัน ฿{depositFee.toLocaleString()})
+                          </Badge>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Summary Strip */}
+            <div className="slp-card-alt p-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+              <span>
+                ✅ เล่นต่อ: <strong className="text-success">{continuingList.length} คน</strong>
+              </span>
+              <span>
+                🔄 ยกยอดเงินประกัน: <strong className="text-info">{carryDepositCount} คน</strong>
+              </span>
+              <span>
+                ❌ ไม่เล่นต่อ: <strong className="text-danger">{optOutList.length} คน</strong>
+              </span>
+            </div>
+          </Modal.Body>
+          <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }}>
+            <Button variant="outline-secondary" onClick={() => setShowWizard(false)}>ยกเลิก</Button>
+            <Button type="submit" className="slp-btn-primary d-inline-flex align-items-center gap-1">
+              <CheckCircle2 size={15} /> ยืนยันเปิดซีซั่น {seasonName.trim() || 'ใหม่'}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
     </div>
   )
 }

@@ -21,7 +21,7 @@ function getRankStyle(rank) {
 }
 
 export default function LeaderboardPage() {
-  const { league, leagueData, theme, features, isAdmin } = useLeague()
+  const { league, leagueData, theme, features, isAdmin, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
   const { t } = useLang()
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -31,8 +31,8 @@ export default function LeaderboardPage() {
   const [exporting, setExporting] = useState(false)
   const posterRef = useRef(null)
 
-  const players = leagueData?.players || []
-  const matches = leagueData?.matches || []
+  const players = seasonPlayers || []
+  const matches = seasonMatches || []
   const openSpecialMatch = (leagueData?.specialMatches || []).find((m) => m.status === 'open') || null
   const openSpecialPool = openSpecialMatch
     ? (openSpecialMatch.bets || []).reduce((acc, b) => acc + Number(b.amount || 0), 0)
@@ -134,7 +134,7 @@ export default function LeaderboardPage() {
                 <span>{league.name}</span>
               </div>
               <div className="slp-muted" style={{ fontSize: '0.78rem' }}>
-                {league.subtitle || 'Official League Standings'}
+                {selectedSeason ? `${selectedSeason} • ` : ''}{league.subtitle || 'Official League Standings'}
               </div>
             </div>
           </div>
