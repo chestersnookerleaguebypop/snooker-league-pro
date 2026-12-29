@@ -1,8 +1,18 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.13'
+export const APP_VERSION = '1.5.14'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.14',
+    date: '2026-12-29',
+    title: 'Fix Cloud Sync 409 Conflict on New Leagues, Season Subtitle & 0-Match Hall of Fame',
+    changes: [
+      'แก้บั๊กสำคัญ POST 409 Conflict ตอนสร้างลีคใหม่และบันทึกข้อมูลขึ้น Supabase Cloud: ซิงค์แถวลีคใหม่และ bucket ขึ้น Cloud ทันทีตอนสร้างลีค พร้อมระบุ onConflict และระบบ auto-heal FK อัตโนมัติ ทำให้รีเฟรช /super-admin หรือเปิดจากเครื่องอื่นเห็นข้อมูลครบ 100%',
+      'แก้ชื่อซีซั่นบนหัวเว็บและหัวตารางไม่ให้ซ้อนกันเป็น "Season 2 • Season 1" โดยอัปเดต subtitle ตามซีซั่นที่เปิดใหม่อัตโนมัติ',
+      'แก้หน้าหอเกียรติยศ (/hof) ไม่ให้แสดงชื่อแชมป์ (0 แต้ม • 0 แมตช์) ในซีซั่นที่ยังไม่เริ่มแข่ง โดยขึ้นเป็น "ยังไม่มีผลแข่ง" แทน'
+    ]
+  },
   {
     version: '1.5.13',
     date: '2026-12-29',

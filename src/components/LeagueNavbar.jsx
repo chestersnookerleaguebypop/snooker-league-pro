@@ -57,7 +57,7 @@ export default function LeagueNavbar() {
                 <Badge bg="secondary" style={{ fontSize: '0.62rem' }}>v{APP_VERSION}</Badge>
               </div>
               <div className="slp-muted text-truncate" style={{ fontSize: '0.72rem' }}>
-                {league.subtitle}
+                {selectedSeason || league.subtitle}
               </div>
             </div>
           </Link>

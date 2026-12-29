@@ -25,29 +25,30 @@ export default function HallOfFamePage() {
     )
   }
 
-  const leader = standings[0]
-  const kingOfBreak = [...standings].sort((a, b) => (b.highBreak || 0) - (a.highBreak || 0))[0]
-  const cleanSweepKing = [...standings].sort((a, b) => (b.cleanSweeps || 0) - (a.cleanSweeps || 0))[0]
+  const hasMatches = matches.length > 0
+  const leader = hasMatches ? standings[0] : null
+  const kingOfBreak = [...standings].filter((p) => (p.highBreak || 0) > 0).sort((a, b) => (b.highBreak || 0) - (a.highBreak || 0))[0] || null
+  const cleanSweepKing = [...standings].filter((p) => (p.cleanSweeps || 0) > 0).sort((a, b) => (b.cleanSweeps || 0) - (a.cleanSweeps || 0))[0] || null
   const coinKing = [...standings].sort((a, b) => (b.coins || 0) - (a.coins || 0))[0]
 
   const awards = [
     {
       icon: <Crown size={26} className="slp-accent-text" />,
       title: '👑 จ่าฝูงคะแนนรวม (League Leader)',
-      winner: leader?.name,
-      stat: `${leader?.points || 0} แต้ม • ชนะ ${leader?.won || 0} แมตช์`
+      winner: leader ? leader.name : 'ยังไม่มีผลแข่ง',
+      stat: leader ? `${leader.points || 0} แต้ม • ชนะ ${leader.won || 0} แมตช์` : 'รอผลการแข่งขันนัดแรก'
     },
     {
       icon: <Flame size={26} className="slp-primary-text" />,
       title: '🔥 เจ้าแห่งเบรกสูงสุด (King of Break)',
-      winner: kingOfBreak?.name,
-      stat: `High Break ${kingOfBreak?.highBreak || 0} แต้ม`
+      winner: kingOfBreak ? kingOfBreak.name : 'ยังไม่มีสถิติ',
+      stat: kingOfBreak ? `High Break ${kingOfBreak.highBreak || 0} แต้ม` : 'รอการบันทึก High Break'
     },
     {
       icon: <Award size={26} className="text-info" />,
       title: '🧹 จอมกวาดเฟรม (Clean Sweep)',
-      winner: cleanSweepKing?.name,
-      stat: `ชนะขาดไม่เสียเฟรม ${cleanSweepKing?.cleanSweeps || 0} ครั้ง`
+      winner: cleanSweepKing ? cleanSweepKing.name : 'ยังไม่มีสถิติ',
+      stat: cleanSweepKing ? `ชนะขาดไม่เสียเฟรม ${cleanSweepKing.cleanSweeps || 0} ครั้ง` : 'รอการชนะขาด 3-0'
     },
     ...(features.coins
       ? [
@@ -79,7 +80,10 @@ export default function HallOfFamePage() {
               const sPlayers = Array.isArray(s.roster) && s.roster.length > 0
                 ? s.roster.map((r) => masterPlayers.find((p) => p.id === r.playerId)).filter(Boolean)
                 : masterPlayers
-              const top = computeStandings(sPlayers, sMatches, 'ALL', { scoringMode: s.scoringMode || 'win3', maxFrames: s.maxFrames || 3 })[0]
+              const top =
+                sMatches.length > 0
+                  ? computeStandings(sPlayers, sMatches, 'ALL', { scoringMode: s.scoringMode || 'win3', maxFrames: s.maxFrames || 3 })[0]
+                  : null
               return (
                 <div key={s.id || s.name} className="slp-card-alt px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
                   <div>

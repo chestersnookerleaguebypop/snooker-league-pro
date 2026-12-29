@@ -206,7 +206,15 @@ export function createNewLeague({ name, slug, subtitle, packageId = 'standard', 
   localStorage.setItem(REGISTRY_KEY, JSON.stringify(all))
 
   // Create strictly isolated empty data bucket for this league
-  localStorage.setItem(`${DATA_PREFIX}${id}`, JSON.stringify(emptyBucket(cleanSlug)))
+  const initialBucket = emptyBucket(cleanSlug)
+  localStorage.setItem(`${DATA_PREFIX}${id}`, JSON.stringify(initialBucket))
+
+  // Immediately persist both league config and empty bucket to Supabase Cloud (prevents 409 FK conflict!)
+  if (isCloudMode() && supabase) {
+    syncLeagueConfigToCloud(newLeague)
+      .then(() => syncLeagueDataToCloud(id, initialBucket))
+      .catch((err) => console.error('Cloud create league sync error:', err))
+  }
 
   return newLeague
 }
@@ -280,26 +288,29 @@ function mapCloudRowToBucket(row, slug) {
 
 export async function syncLeagueConfigToCloud(league) {
   if (!isCloudMode() || !supabase) return
-  const { error } = await supabase.from('leagues').upsert({
-    id: league.id,
-    slug: league.slug,
-    name: league.name,
-    subtitle: league.subtitle || '',
-    package_id: league.packageId || 'standard',
-    feature_overrides: league.featureOverrides || {},
-    expires_at: league.expiresAt || '',
-    admin_email: league.adminEmail || '',
-    admin_pass: league.adminPass || '1234',
-    subscription_price: league.subscriptionPrice ?? 590,
-    branding: league.branding || {},
-    updated_at: new Date().toISOString()
-  })
+  const { error } = await supabase.from('leagues').upsert(
+    {
+      id: league.id,
+      slug: league.slug,
+      name: league.name,
+      subtitle: league.subtitle || '',
+      package_id: league.packageId || 'standard',
+      feature_overrides: league.featureOverrides || {},
+      expires_at: league.expiresAt || '',
+      admin_email: league.adminEmail || '',
+      admin_pass: league.adminPass || '1234',
+      subscription_price: league.subscriptionPrice ?? 590,
+      branding: league.branding || {},
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'id' }
+  )
   if (error) throw error
 }
 
 export async function syncLeagueDataToCloud(leagueId, data) {
   if (!isCloudMode() || !supabase) return
-  const { error } = await supabase.from('league_buckets').upsert({
+  const payload = {
     league_id: leagueId,
     players: data.players || [],
     matches: data.matches || [],
@@ -315,8 +326,21 @@ export async function syncLeagueDataToCloud(leagueId, data) {
     live_match: data.liveMatch || {},
     line_bot: data.lineBot || {},
     updated_at: new Date().toISOString()
-  })
-  if (error) throw error
+  }
+  const { error } = await supabase.from('league_buckets').upsert(payload, { onConflict: 'league_id' })
+  if (error) {
+    // Auto-heal FK conflict (409 / 23503) if parent league row wasn't created in Cloud yet
+    if (error.code === '23503' || String(error.message || '').toLowerCase().includes('foreign key')) {
+      const localLeague = listLeagues().find((l) => l.id === leagueId)
+      if (localLeague) {
+        await syncLeagueConfigToCloud(localLeague)
+        const { error: retryErr } = await supabase.from('league_buckets').upsert(payload, { onConflict: 'league_id' })
+        if (!retryErr) return
+        throw retryErr
+      }
+    }
+    throw error
+  }
 }
 
 export async function fetchCloudLeagueBundle(slug) {

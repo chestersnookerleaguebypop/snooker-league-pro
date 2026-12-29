@@ -137,7 +137,7 @@ export default function LeaderboardPage() {
                 <span>{league.name}</span>
               </div>
               <div className="slp-muted" style={{ fontSize: '0.78rem' }}>
-                {selectedSeason ? `${selectedSeason} • ` : ''}{league.subtitle || 'Official League Standings'}
+                {selectedSeason || league.subtitle || 'Official League Standings'}
               </div>
             </div>
           </div>
@@ -521,7 +521,7 @@ export default function LeaderboardPage() {
                     {league.name}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: theme.colors.textMuted }}>
-                    {league.subtitle} •{' '}
+                    {selectedSeason || league.subtitle} •{' '}
                     {posterScope === 'coins'
                       ? `Coin Ranking (${posterRows.length} คน)`
                       : posterScope === 'all'

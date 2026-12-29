@@ -18,6 +18,7 @@ export default function SeasonsAdminTab() {
     setSelectedSeason,
     seasonPlayers,
     seasonMatches,
+    updateLeague,
     updateLeagueData
   } = useLeague()
 
@@ -217,6 +218,7 @@ export default function SeasonsAdminTab() {
       }
     })
 
+    updateLeague((prev) => ({ ...prev, subtitle: cleanName }))
     setSelectedSeason(cleanName)
     setShowWizard(false)
     toast.success(
