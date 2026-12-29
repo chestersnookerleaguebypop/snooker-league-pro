@@ -515,18 +515,18 @@ export default function SeasonsAdminTab() {
               )}
             </div>
 
-            {/* Step 2B: Alumni / Comeback Players from Older Seasons */}
-            {alumniPlayers.length > 0 && (
-              <div className="slp-card-alt p-3" style={{ borderColor: 'rgba(250, 204, 21, 0.35)' }}>
-                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                  <div>
-                    <div className="fw-bold small slp-accent-text">
-                      🌟 3. ดึงนักกีฬาเก่าจากซีซั่นก่อนๆ กลับมาลงแข่ง ({alumniPlayers.length} คน • เลือกแล้ว {comebackAlumniList.length} คน)
-                    </div>
-                    <div style={{ fontSize: '0.74rem' }} className="slp-muted">
-                      เช่น นักกีฬาที่เคยแข่ง Season 1 แต่ไม่ได้ลง Season 3 — ติ๊กดึงกลับมาได้เลยโดยประวัติและสถิติเดิมยังเชื่อมเป็นคนเดิม 100%
-                    </div>
+            {/* Step 2B: Alumni / Comeback Players from Older Seasons (always visible so Admin knows where it lives) */}
+            <div className="slp-card-alt p-3" style={{ borderColor: 'rgba(250, 204, 21, 0.35)' }}>
+              <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div>
+                  <div className="fw-bold small slp-accent-text">
+                    🌟 3. ดึงนักกีฬาเก่าจากซีซั่นก่อนๆ กลับมาลงแข่ง ({alumniPlayers.length} คน{alumniPlayers.length > 0 ? ` • เลือกแล้ว ${comebackAlumniList.length} คน` : ''})
                   </div>
+                  <div style={{ fontSize: '0.74rem' }} className="slp-muted">
+                    เช่น นักกีฬาที่เคยแข่ง Season 1 แต่ไม่ได้ลง Season 3 — ติ๊กดึงกลับมาได้เลยโดยประวัติและสถิติเดิมยังเชื่อมเป็นคนเดิม 100%
+                  </div>
+                </div>
+                {alumniPlayers.length > 0 && (
                   <Form.Control
                     size="sm"
                     className="slp-input"
@@ -535,8 +535,14 @@ export default function SeasonsAdminTab() {
                     value={alumniSearch}
                     onChange={(e) => setAlumniSearch(e.target.value)}
                   />
-                </div>
+                )}
+              </div>
 
+              {alumniPlayers.length === 0 ? (
+                <div className="small slp-muted text-center py-2">
+                  ยังไม่มีนักกีฬาเก่าที่อยู่นอกซีซั่นปัจจุบัน (นักกีฬาทุกคนในลีคนี้อยู่ในรายชื่อข้อ 2 ด้านบนแล้ว — หากมีนักกีฬาที่ไม่ได้ลงซีซั่นล่าสุด รายชื่อจะแสดงตรงนี้ให้อัตโนมัติครับ)
+                </div>
+              ) : (
                 <div className="d-flex flex-column gap-1" style={{ maxHeight: 210, overflowY: 'auto' }}>
                   {filteredAlumni.length === 0 ? (
                     <div className="small slp-muted text-center py-2">ไม่พบชื่อนักกีฬาเก่าที่ค้นหา</div>
@@ -589,8 +595,8 @@ export default function SeasonsAdminTab() {
                     })
                   )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Summary Strip */}
             <div className="slp-card-alt p-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small">

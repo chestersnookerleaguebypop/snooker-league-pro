@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.4'
+export const APP_VERSION = '1.5.5'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.5',
+    date: '2026-12-29',
+    title: 'Always Display Section 3 (Alumni / Comeback Players) in Rollover Wizard',
+    changes: [
+      'แสดงหัวข้อ 3 (🌟 ดึงนักกีฬาเก่าจากซีซั่นก่อนๆ) ตลอดเวลาในหน้าเปิดซีซั่นใหม่ พร้อมข้อความอธิบายกรณีลีคเพิ่งมีซีซั่นเดียว (และแสดงรายชื่อศิษย์เก่าให้ติ๊กเลือกทันทีเมื่อมีหลายซีซั่น เช่น /chester)'
+    ]
+  },
   {
     version: '1.5.4',
     date: '2026-12-29',
