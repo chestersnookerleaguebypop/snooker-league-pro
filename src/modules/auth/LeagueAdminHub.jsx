@@ -48,6 +48,9 @@ export default function LeagueAdminHub() {
   const [playerTitle, setPlayerTitle] = useState('')
   const [adminPlayerSearch, setAdminPlayerSearch] = useState('')
   const [editingPlayer, setEditingPlayer] = useState(null)
+  const [showAlumniModal, setShowAlumniModal] = useState(false)
+  const [alumniPickSearch, setAlumniPickSearch] = useState('')
+  const [selectedAlumniIds, setSelectedAlumniIds] = useState({})
 
   // Match form (with explicit date + clear Player 1 / Player 2 paired frame inputs)
   const [matchDate, setMatchDate] = useState(() => new Date().toISOString().slice(0, 10))
@@ -96,6 +99,36 @@ export default function LeagueAdminHub() {
 
   const playerMap = {}
   players.forEach((p) => { playerMap[p.id] = p })
+
+  // Alumni players: exist in Master players but not in current season's roster
+  const currentIdSet = new Set(players.map((p) => p.id))
+  const alumniPlayers = Array.isArray(activeSeason?.roster)
+    ? (leagueData?.players || []).filter((p) => !currentIdSet.has(p.id))
+    : []
+
+  const handleConfirmPullAlumni = () => {
+    if (locked) return
+    const chosen = alumniPlayers.filter((p) => selectedAlumniIds[p.id])
+    if (chosen.length === 0) return toast.error('กรุณาเลือกนักกีฬาอย่างน้อย 1 คน')
+    updateLeagueData((prev) => ({
+      ...prev,
+      seasons: (prev.seasons || []).map((s) =>
+        s.name === currentSeasonName && Array.isArray(s.roster)
+          ? {
+              ...s,
+              roster: [
+                ...s.roster,
+                ...chosen.map((p) => ({ playerId: p.id, group_name: p.group_name || 'A', handicap: p.handicap || '0' }))
+              ]
+            }
+          : s
+      )
+    }))
+    toast.success(`🌟 ดึงนักกีฬาเก่าเข้า ${currentSeasonName} สำเร็จ ${chosen.length} คน!`)
+    setSelectedAlumniIds({})
+    setAlumniPickSearch('')
+    setShowAlumniModal(false)
+  }
 
   const p1Label = playerMap[p1Id]?.name || 'นักกีฬา 1'
   const p2Label = playerMap[p2Id]?.name || 'นักกีฬา 2'
@@ -473,6 +506,21 @@ export default function LeagueAdminHub() {
               )}
             </div>
             <div className="d-flex flex-wrap gap-2">
+              {alumniPlayers.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline-warning"
+                  disabled={locked}
+                  className="d-inline-flex align-items-center gap-1"
+                  onClick={() => {
+                    setSelectedAlumniIds({})
+                    setAlumniPickSearch('')
+                    setShowAlumniModal(true)
+                  }}
+                >
+                  🌟 ดึงนักกีฬาเก่า ({alumniPlayers.length})
+                </Button>
+              )}
               {features.bulkImport ? (
                 <>
                   <Button
@@ -820,6 +868,65 @@ export default function LeagueAdminHub() {
           </Button>
         </div>
       )}
+
+      {/* Pull Alumni / Comeback Players Modal */}
+      <Modal show={showAlumniModal} onHide={() => setShowAlumniModal(false)} centered scrollable>
+        <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
+          <Modal.Title className="fs-6 fw-bold">🌟 ดึงนักกีฬาเก่าเข้า {currentSeasonName}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)' }} className="d-flex flex-column gap-2">
+          <div className="small slp-muted">
+            เลือกนักกีฬาที่เคยแข่งในซีซั่นก่อนๆ เพื่อดึงเข้า <strong>{currentSeasonName}</strong> โดยประวัติเดิมและรูปโปรไฟล์จะเชื่อมเป็นคนเดิมอัตโนมัติ
+          </div>
+          <Form.Control
+            size="sm"
+            className="slp-input"
+            placeholder="🔍 ค้นหาชื่อนักกีฬาเก่า..."
+            value={alumniPickSearch}
+            onChange={(e) => setAlumniPickSearch(e.target.value)}
+          />
+          <div className="d-flex flex-column gap-1 mt-1" style={{ maxHeight: 320, overflowY: 'auto' }}>
+            {alumniPlayers
+              .filter((p) => {
+                const q = alumniPickSearch.trim().toLowerCase()
+                return !q || (p.name || '').toLowerCase().includes(q)
+              })
+              .map((p) => {
+                const checked = Boolean(selectedAlumniIds[p.id])
+                return (
+                  <div
+                    key={p.id}
+                    className="p-2 rounded d-flex justify-content-between align-items-center"
+                    style={{
+                      background: checked ? 'rgba(250, 204, 21, 0.12)' : 'var(--slp-surface-alt)',
+                      border: `1px solid ${checked ? 'rgba(250, 204, 21, 0.45)' : 'var(--slp-border)'}`
+                    }}
+                  >
+                    <Form.Check
+                      type="checkbox"
+                      id={`pull-alumni-${p.id}`}
+                      checked={checked}
+                      onChange={(e) => setSelectedAlumniIds((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                      label={
+                        <span className="small">
+                          <strong>{p.name}</strong>{' '}
+                          <Badge bg="secondary" style={{ fontSize: '0.68rem' }}>สาย {p.group_name}</Badge>{' '}
+                          <span className="slp-muted" style={{ fontSize: '0.72rem' }}>แต้มต่อ {p.handicap || '0'}</span>
+                        </span>
+                      }
+                    />
+                  </div>
+                )
+              })}
+          </div>
+        </Modal.Body>
+        <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }}>
+          <Button variant="outline-secondary" onClick={() => setShowAlumniModal(false)}>ยกเลิก</Button>
+          <Button className="slp-btn-primary" onClick={handleConfirmPullAlumni}>
+            + ดึงเข้า {currentSeasonName} ({Object.values(selectedAlumniIds).filter(Boolean).length} คน)
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* Edit Player Modal (Admin) */}
       <Modal show={Boolean(editingPlayer)} onHide={() => setEditingPlayer(null)} centered>

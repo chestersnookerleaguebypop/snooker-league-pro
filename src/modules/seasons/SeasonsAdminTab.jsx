@@ -31,6 +31,7 @@ export default function SeasonsAdminTab() {
   const [closePrevSeason, setClosePrevSeason] = useState(true)
   const [continuingMap, setContinuingMap] = useState({})
   const [carryDepositMap, setCarryDepositMap] = useState({})
+  const [alumniSearch, setAlumniSearch] = useState('')
 
   const locked = expiry.isExpired
   const financeCfg = leagueData?.finance || { entryFee: 500, depositFee: 300 }
@@ -44,6 +45,20 @@ export default function SeasonsAdminTab() {
     })
     return map
   }, [seasonPlayers, seasonMatches])
+
+  // Alumni / Comeback players: exist in Master players (from older seasons) but NOT in current seasonPlayers
+  const alumniPlayers = useMemo(() => {
+    const currentIdSet = new Set((seasonPlayers || []).map((p) => p.id))
+    const allMaster = leagueData?.players || []
+    return allMaster
+      .filter((p) => !currentIdSet.has(p.id))
+      .map((p) => {
+        const pastSeasons = (seasons || [])
+          .filter((s) => Array.isArray(s.roster) && s.roster.some((r) => r.playerId === p.id))
+          .map((s) => s.name)
+        return { ...p, pastSeasons }
+      })
+  }, [leagueData?.players, seasonPlayers, seasons])
 
   if (!league) return null
 
@@ -63,14 +78,30 @@ export default function SeasonsAdminTab() {
       nextCont[p.id] = true
       nextCarry[p.id] = true
     })
+    alumniPlayers.forEach((p) => {
+      nextCont[p.id] = false
+      nextCarry[p.id] = false
+    })
     setContinuingMap(nextCont)
     setCarryDepositMap(nextCarry)
+    setAlumniSearch('')
     setShowWizard(true)
   }
 
-  const continuingList = seasonPlayers.filter((p) => continuingMap[p.id])
+  const continuingCurrentList = seasonPlayers.filter((p) => continuingMap[p.id])
+  const comebackAlumniList = alumniPlayers.filter((p) => continuingMap[p.id])
+  const continuingList = [...continuingCurrentList, ...comebackAlumniList]
   const optOutList = seasonPlayers.filter((p) => !continuingMap[p.id])
   const carryDepositCount = continuingList.filter((p) => carryDepositMap[p.id]).length
+  const filteredAlumni = alumniPlayers.filter((p) => {
+    const q = alumniSearch.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (p.name || '').toLowerCase().includes(q) ||
+      (p.group_name || '').toLowerCase().includes(q) ||
+      (p.pastSeasons || []).some((sn) => sn.toLowerCase().includes(q))
+    )
+  })
 
   const handleToggleAllContinue = (val) => {
     const nextCont = {}
@@ -189,7 +220,7 @@ export default function SeasonsAdminTab() {
     setSelectedSeason(cleanName)
     setShowWizard(false)
     toast.success(
-      `🎉 เปิด "${cleanName}" สำเร็จ! (เล่นต่อ ${continuingList.length} คน • ยกยอดเงินประกัน ${carryDepositCount} คน)`
+      `🎉 เปิด "${cleanName}" สำเร็จ! (เล่นต่อ ${continuingCurrentList.length} + ศิษย์เก่ากลับมา ${comebackAlumniList.length} คน • ยกยอดประกัน ${carryDepositCount} คน)`
     )
   }
 
@@ -484,11 +515,93 @@ export default function SeasonsAdminTab() {
               )}
             </div>
 
+            {/* Step 2B: Alumni / Comeback Players from Older Seasons */}
+            {alumniPlayers.length > 0 && (
+              <div className="slp-card-alt p-3" style={{ borderColor: 'rgba(250, 204, 21, 0.35)' }}>
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <div>
+                    <div className="fw-bold small slp-accent-text">
+                      🌟 3. ดึงนักกีฬาเก่าจากซีซั่นก่อนๆ กลับมาลงแข่ง ({alumniPlayers.length} คน • เลือกแล้ว {comebackAlumniList.length} คน)
+                    </div>
+                    <div style={{ fontSize: '0.74rem' }} className="slp-muted">
+                      เช่น นักกีฬาที่เคยแข่ง Season 1 แต่ไม่ได้ลง Season 3 — ติ๊กดึงกลับมาได้เลยโดยประวัติและสถิติเดิมยังเชื่อมเป็นคนเดิม 100%
+                    </div>
+                  </div>
+                  <Form.Control
+                    size="sm"
+                    className="slp-input"
+                    style={{ maxWidth: 210 }}
+                    placeholder="🔍 ค้นหาชื่อศิษย์เก่า / ซีซั่น..."
+                    value={alumniSearch}
+                    onChange={(e) => setAlumniSearch(e.target.value)}
+                  />
+                </div>
+
+                <div className="d-flex flex-column gap-1" style={{ maxHeight: 210, overflowY: 'auto' }}>
+                  {filteredAlumni.length === 0 ? (
+                    <div className="small slp-muted text-center py-2">ไม่พบชื่อนักกีฬาเก่าที่ค้นหา</div>
+                  ) : (
+                    filteredAlumni.map((p) => {
+                      const isPicked = Boolean(continuingMap[p.id])
+                      const isCarry = Boolean(carryDepositMap[p.id])
+                      return (
+                        <div
+                          key={p.id}
+                          className="p-2 rounded d-flex justify-content-between align-items-center flex-wrap gap-2"
+                          style={{
+                            background: isPicked ? 'rgba(250, 204, 21, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                            border: `1px solid ${isPicked ? 'rgba(250, 204, 21, 0.45)' : 'var(--slp-border)'}`
+                          }}
+                        >
+                          <Form.Check
+                            type="checkbox"
+                            id={`alumni-${p.id}`}
+                            checked={isPicked}
+                            onChange={(e) => setContinuingMap((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                            label={
+                              <span className="small">
+                                <strong>{p.name}</strong>{' '}
+                                <Badge bg="secondary" style={{ fontSize: '0.68rem' }}>สาย {p.group_name}</Badge>{' '}
+                                {p.pastSeasons.length > 0 && (
+                                  <span className="slp-muted" style={{ fontSize: '0.72rem' }}>
+                                    (เคยลง: {p.pastSeasons.join(', ')})
+                                  </span>
+                                )}
+                              </span>
+                            }
+                          />
+
+                          {isPicked && (
+                            <Form.Check
+                              type="checkbox"
+                              id={`alumni-carry-${p.id}`}
+                              checked={isCarry}
+                              onChange={(e) => setCarryDepositMap((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                              label={
+                                <span style={{ fontSize: '0.75rem' }} className={isCarry ? 'text-info fw-semibold' : 'slp-muted'}>
+                                  🔄 ยกยอดเงินประกัน (จ่ายเฉพาะ ฿{entryFee.toLocaleString()})
+                                </span>
+                              }
+                            />
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Summary Strip */}
             <div className="slp-card-alt p-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
               <span>
-                ✅ เล่นต่อ: <strong className="text-success">{continuingList.length} คน</strong>
+                ✅ เล่นต่อซีซั่นเดิม: <strong className="text-success">{continuingCurrentList.length} คน</strong>
               </span>
+              {alumniPlayers.length > 0 && (
+                <span>
+                  🌟 ดึงศิษย์เก่ากลับ: <strong className="slp-accent-text">{comebackAlumniList.length} คน</strong>
+                </span>
+              )}
               <span>
                 🔄 ยกยอดเงินประกัน: <strong className="text-info">{carryDepositCount} คน</strong>
               </span>

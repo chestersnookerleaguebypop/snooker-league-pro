@@ -1,8 +1,17 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.2'
+export const APP_VERSION = '1.5.3'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.3',
+    date: '2026-12-29',
+    title: 'Alumni / Comeback Players Picker in Rollover Wizard & Admin Players Tab',
+    changes: [
+      'เพิ่มหัวข้อ "🌟 3. ดึงนักกีฬาเก่าจากซีซั่นก่อนๆ กลับมาลงแข่ง" ในหน้าเปิดซีซั่นใหม่ (Season Rollover Wizard) แสดงรายชื่อศิษย์เก่าที่ไม่ได้ลงซีซั่นล่าสุด พร้อมค้นหา ติ๊กดึงกลับ และเลือกยกยอดเงินประกันได้',
+      'เพิ่มปุ่ม "🌟 ดึงนักกีฬาเก่า" ในหน้า Admin จัดการนักกีฬา เพื่อดึงศิษย์เก่าจากซีซั่นก่อนเข้าซีซั่นปัจจุบันได้ตลอดเวลา โดยประวัติและรูปโปรไฟล์ยังเชื่อมเป็นคนเดิม 100%'
+    ]
+  },
   {
     version: '1.5.2',
     date: '2026-12-29',
