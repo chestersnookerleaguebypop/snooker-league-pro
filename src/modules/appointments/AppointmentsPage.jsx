@@ -1,9 +1,13 @@
-import { useState } from 'react'
-import { Row, Col, Form, Button, Badge } from 'react-bootstrap'
-import { Clock, Trash2, Lock, PlusCircle, CheckCircle2, PlayCircle, Copy, Share2 } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Row, Col, Form, Button, Badge, Modal } from 'react-bootstrap'
+import { Clock, Trash2, Lock, PlusCircle, CheckCircle2, PlayCircle, Copy, Share2, FileText, Download, Image as ImageIcon } from 'lucide-react'
+import html2canvas from 'html2canvas'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
+import { getPackageLimits } from '../../core/featureFlags'
+import { copyTextReliable, copyOrShareElementImage } from '../../utils/sharePosterHelper'
 import DatePickerInput from '../../components/DatePickerInput'
+import ClubLogo from '../branding/ClubLogo'
 
 const STATUS_META = {
   waiting: { bg: 'secondary', text: 'light', label: '⏳ รอเดินทาง' },
@@ -15,11 +19,14 @@ const STATUS_META = {
 const TABLES = ['โต๊ะ 1', 'โต๊ะ 2', 'โต๊ะ 3', 'โต๊ะ 4', 'โต๊ะ 5', 'โต๊ะ 6', 'โต๊ะ 7', 'โต๊ะ 8', 'VIP 1', 'VIP 2']
 
 export default function AppointmentsPage() {
-  const { league, leagueData, features, isAdmin, expiry, updateLeagueData } = useLeague()
+  const { league, leagueData, theme, features, isAdmin, expiry, seasonPlayers, selectedSeason, updateLeagueData } = useLeague()
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [playerId, setPlayerId] = useState('')
   const [arrivalTime, setArrivalTime] = useState('19:00')
   const [maxMatches, setMaxMatches] = useState('2')
+  const [showShareModal, setShowShareModal] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const posterRef = useRef(null)
 
   if (!league) return null
   if (!features.appointments) {
@@ -31,9 +38,10 @@ export default function AppointmentsPage() {
     )
   }
 
-  const players = leagueData?.players || []
+  const players = seasonPlayers || leagueData?.players || []
   const appointments = (leagueData?.appointments || []).filter((a) => a.date === date)
   const locked = expiry.isExpired
+  const limits = getPackageLimits(league.packageId)
 
   const handleBook = (e) => {
     e.preventDefault()
@@ -80,7 +88,7 @@ export default function AppointmentsPage() {
 
   const buildLineQueueText = () => {
     const lines = [
-      `🗓️ รายชื่อนัดเข้าโต๊ะ ${league.name}`,
+      `🗓️ รายชื่อนัดเข้าโต๊ะ ${league.name}${selectedSeason ? ` (${selectedSeason})` : ''}`,
       `📅 วันที่ ${date} (ทั้งหมด ${appointments.length} คน)`,
       '---------------------------',
       ...appointments.map((a, idx) => {
@@ -100,31 +108,48 @@ export default function AppointmentsPage() {
     return lines.join('\n')
   }
 
-  const handleCopyLine = async () => {
-    const text = buildLineQueueText()
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text)
-      } else {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        ta.style.position = 'fixed'
-        ta.style.opacity = '0'
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
-      }
-      toast.success('📋 คัดลอกโพยนัดเข้าโต๊ะแล้ว! นำไปวางในกลุ่ม LINE ได้เลย')
-    } catch {
-      toast.error('ไม่สามารถคัดลอกได้')
-    }
+  const handleCopyLine = () => {
+    copyTextReliable(buildLineQueueText(), '📋 คัดลอกโพยนัดเข้าโต๊ะแล้ว! นำไปวางในกลุ่ม LINE ได้เลย')
   }
 
   const handleShareLine = () => {
     const text = buildLineQueueText()
     const url = `https://line.me/R/msg/text/?${encodeURIComponent(text)}`
     window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleCopyOrSharePoster = async () => {
+    if (!posterRef.current) return
+    setExporting(true)
+    try {
+      await copyOrShareElementImage(posterRef.current, `${league.slug}_appointments_${date}.png`, theme.colors.bg)
+    } catch {
+      toast.error('คัดลอกรูปไม่ได้ (กรุณากดปุ่มดาวน์โหลด PNG)')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleDownloadPoster = async () => {
+    if (!posterRef.current) return
+    setExporting(true)
+    try {
+      const canvas = await html2canvas(posterRef.current, {
+        scale: 2,
+        backgroundColor: theme.colors.bg,
+        useCORS: true
+      })
+      const fileName = `${league.slug}_appointments_${date}.png`
+      const a = document.createElement('a')
+      a.download = fileName
+      a.href = canvas.toDataURL('image/png')
+      a.click()
+      toast.success(`⬇️ ดาวน์โหลดรูป "${fileName}" เรียบร้อย!`)
+    } catch {
+      toast.error('สร้างรูปไม่สำเร็จ')
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -178,11 +203,8 @@ export default function AppointmentsPage() {
           </div>
           {appointments.length > 0 && (
             <div className="d-flex gap-2 flex-wrap">
-              <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" onClick={handleCopyLine}>
-                <Copy size={13} /> คัดลอกลงกลุ่ม LINE
-              </Button>
-              <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1 fw-bold" onClick={handleShareLine}>
-                <Share2 size={13} /> แชร์ไป LINE
+              <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1 fw-bold" onClick={() => setShowShareModal(true)}>
+                <ImageIcon size={14} /> แชร์ไป LINE (รูป / ข้อความ)
               </Button>
             </div>
           )}
@@ -260,6 +282,90 @@ export default function AppointmentsPage() {
           </Row>
         )}
       </div>
+
+      {/* Share Appointments Modal (Choose Image Poster or Text to LINE) */}
+      <Modal show={showShareModal} onHide={() => setShowShareModal(false)} centered scrollable>
+        <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
+          <Modal.Title className="fs-6 fw-bold">📤 แชร์รายชื่อนัดเข้าโต๊ะ (เลือกแบบรูปหรือข้อความ)</Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)', maxHeight: '72vh', overflowY: 'auto' }}>
+          <div
+            ref={posterRef}
+            className="p-3"
+            style={{
+              background: theme.colors.bg,
+              color: theme.colors.text,
+              border: `2px solid ${theme.colors.primary}`,
+              borderRadius: 14
+            }}
+          >
+            <div className="d-flex align-items-center justify-content-between gap-2 pb-2 mb-3" style={{ borderBottom: `1px solid ${theme.colors.border}` }}>
+              <div className="d-flex align-items-center gap-2">
+                <ClubLogo logoUrl={league.branding?.logoUrl} clubName={league.name} variant="poster" />
+                <div>
+                  <div className="fw-bold" style={{ color: theme.colors.primary, fontSize: '0.98rem' }}>{league.name}</div>
+                  <div style={{ fontSize: '0.74rem', color: theme.colors.textMuted }}>
+                    🗓️ โพยนัดเข้าโต๊ะ วันที่ {date}
+                  </div>
+                </div>
+              </div>
+              <Badge bg="info" text="dark">{appointments.length} คน</Badge>
+            </div>
+
+            <div className="d-flex flex-column gap-2">
+              {appointments.map((a, idx) => {
+                const stKey = a.floorStatus || 'waiting'
+                const meta = STATUS_META[stKey] || STATUS_META.waiting
+                return (
+                  <div
+                    key={a.id}
+                    className="px-3 py-2 rounded d-flex justify-content-between align-items-center gap-2"
+                    style={{ background: theme.colors.surface, border: `1px solid ${theme.colors.border}`, fontSize: '0.82rem' }}
+                  >
+                    <div className="text-truncate">
+                      <strong style={{ color: theme.colors.primary }}>#{idx + 1}</strong>{' '}
+                      <strong>{a.playerName}</strong>{' '}
+                      <span style={{ fontSize: '0.72rem', color: theme.colors.textMuted }}>(สาย {a.group})</span>
+                    </div>
+                    <div className="text-end text-nowrap d-flex align-items-center gap-2">
+                      <span style={{ color: theme.colors.accent, fontWeight: 700 }}>⏰ {a.arrivalTime} น.</span>
+                      <span style={{ fontSize: '0.7rem', color: theme.colors.textMuted }}>
+                        {a.maxMatches >= 99 ? 'ไม่จำกัด' : `${a.maxMatches} นัด`}
+                      </span>
+                      {stKey !== 'waiting' && (
+                        <Badge bg={meta.bg} text={meta.text} style={{ fontSize: '0.65rem' }}>
+                          {stKey === 'playing' && a.tableNo ? a.tableNo : meta.label}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {limits.posterWatermark && (
+              <div className="text-center mt-2 pt-2" style={{ borderTop: `1px solid ${theme.colors.border}`, fontSize: '0.7rem', color: theme.colors.textMuted }}>
+                🎱 Powered by Snooker League Pro
+              </div>
+            )}
+          </div>
+        </Modal.Body>
+        <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }} className="d-flex flex-wrap gap-1">
+          <Button variant="secondary" size="sm" onClick={() => setShowShareModal(false)}>ปิด</Button>
+          <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" onClick={handleCopyLine}>
+            <FileText size={14} /> คัดลอกข้อความ
+          </Button>
+          <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1 fw-bold" onClick={handleShareLine}>
+            <Share2 size={14} /> ส่งข้อความไป LINE
+          </Button>
+          <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" disabled={exporting} onClick={handleCopyOrSharePoster}>
+            <Copy size={14} /> คัดลอก / แชร์รูป
+          </Button>
+          <Button size="sm" className="slp-btn-primary d-inline-flex align-items-center gap-1" disabled={exporting} onClick={handleDownloadPoster}>
+            <Download size={14} /> {exporting ? '...' : 'PNG'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   )
 }

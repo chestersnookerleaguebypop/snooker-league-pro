@@ -1,8 +1,17 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.11'
+export const APP_VERSION = '1.5.12'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.12',
+    date: '2026-12-29',
+    title: 'Share Appointments Queue to LINE as Image Poster or Text',
+    changes: [
+      'อัปเกรดปุ่มแชร์ในหน้านัดหมายเข้าโต๊ะเป็น "🖼️ แชร์ไป LINE (รูป / ข้อความ)" เลือกได้ทั้ง คัดลอกข้อความ, ส่งข้อความไป LINE, คัดลอก/แชร์รูปโปสเตอร์โพยนัดเข้าโต๊ะติดโลโก้ร้าน และดาวน์โหลด PNG',
+      'ปรับ Dropdown เลือกชื่อนักกีฬาในหน้านัดหมายให้แสดงเฉพาะนักกีฬาในซีซั่นปัจจุบัน'
+    ]
+  },
   {
     version: '1.5.11',
     date: '2026-12-29',
