@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.7'
+export const APP_VERSION = '1.5.8'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.8',
+    date: '2026-12-29',
+    title: 'Share Remaining Opponents to LINE (Image Poster or Text)',
+    changes: [
+      'เพิ่มปุ่ม "📤 แชร์ลง LINE (รูป / ข้อความ)" ในหน้าสถิตินักกีฬา ตรงหัวข้อรายชื่อคู่แข่งที่เหลือ เลือกได้ทั้ง คัดลอกข้อความ, ส่งข้อความเข้า LINE ทันที, คัดลอก/แชร์รูปโปสเตอร์ติดโลโก้ร้าน, และดาวน์โหลด PNG'
+    ]
+  },
   {
     version: '1.5.7',
     date: '2026-12-29',

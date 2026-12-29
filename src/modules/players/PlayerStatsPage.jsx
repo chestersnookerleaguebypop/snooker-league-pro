@@ -12,7 +12,7 @@ import CoinHistoryModal from '../coins/CoinHistoryModal'
 import PlayerAvatar from './PlayerAvatar'
 
 export default function PlayerStatsPage() {
-  const { league, theme, features, seasonPlayers, seasonMatches, activeSeasonObj } = useLeague()
+  const { league, theme, features, seasonPlayers, seasonMatches, activeSeasonObj, selectedSeason } = useLeague()
   const [searchParams, setSearchParams] = useSearchParams()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
@@ -36,6 +36,9 @@ export default function PlayerStatsPage() {
   const [dirView, setDirView] = useState('table') // 'table' | 'card'
   const [showCoinHistory, setShowCoinHistory] = useState(false)
   const [showPlayerCard, setShowPlayerCard] = useState(false)
+  const [showRemainingShare, setShowRemainingShare] = useState(false)
+  const [exportingRemaining, setExportingRemaining] = useState(false)
+  const remainingPosterRef = useRef(null)
   const [exportingCard, setExportingCard] = useState(false)
   const playerCardRef = useRef(null)
 
@@ -172,6 +175,71 @@ export default function PlayerStatsPage() {
     window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
   }
 
+  const buildRemainingText = () => {
+    if (!selectedPlayer) return ''
+    const opps = selectedPlayer.unplayedOpponents || []
+    const lines = [
+      `⏳ คู่แข่งที่เหลือของ ${selectedPlayer.name} (สาย ${selectedPlayer.group_name || '-'} • แต้มต่อ ${selectedPlayer.handicap || '0'})`,
+      `🏆 ${league.name}${selectedSeason ? ` (${selectedSeason})` : ''}`,
+      `📊 แข่งแล้ว ${selectedPlayer.played}/${selectedPlayer.totalGroupMatches} นัด (${selectedPlayer.completionPct}%) • เหลืออีก ${opps.length} คน:`
+    ]
+    opps.forEach((opp, idx) => {
+      lines.push(`${idx + 1}. ${opp.name} (สาย ${opp.group_name || '-'} • ต่อ ${opp.handicap || '0'})`)
+    })
+    return lines.join('\n')
+  }
+
+  const handleCopyRemainingText = () => {
+    copyTextReliable(buildRemainingText(), '📝 คัดลอกรายชื่อคู่แข่งที่เหลือแล้ว! วางในกลุ่ม LINE ได้เลย')
+  }
+
+  const handleShareRemainingLineText = () => {
+    const text = buildRemainingText()
+    if (!text) return
+    window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleCopyRemainingImage = async () => {
+    if (!remainingPosterRef.current || !selectedPlayer) return
+    setExportingRemaining(true)
+    try {
+      const safeName = String(selectedPlayer.name || selectedPlayer.id)
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, '_')
+      await copyOrShareElementImage(remainingPosterRef.current, `${safeName}_คู่แข่งที่เหลือ.png`, theme.colors.bg)
+    } catch {
+      toast.error('คัดลอกรูปไม่ได้ (กรุณากดปุ่มดาวน์โหลด PNG)')
+    } finally {
+      setExportingRemaining(false)
+    }
+  }
+
+  const handleDownloadRemainingPng = async () => {
+    if (!remainingPosterRef.current || !selectedPlayer) return
+    setExportingRemaining(true)
+    try {
+      const canvas = await html2canvas(remainingPosterRef.current, {
+        scale: 2,
+        backgroundColor: theme.colors.bg,
+        useCORS: true
+      })
+      const safeName = String(selectedPlayer.name || selectedPlayer.id)
+        .trim()
+        .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, '_')
+      const a = document.createElement('a')
+      a.download = `${safeName}_คู่แข่งที่เหลือ.png`
+      a.href = canvas.toDataURL('image/png')
+      a.click()
+      toast.success(`⬇️ ดาวน์โหลดรูป "${safeName}_คู่แข่งที่เหลือ.png" เรียบร้อย!`)
+    } catch {
+      toast.error('สร้างรูปไม่สำเร็จ')
+    } finally {
+      setExportingRemaining(false)
+    }
+  }
+
   return (
     <div className="d-flex flex-column gap-3">
       {/* 1. Selected Player Profile & Match History Detail (just like Chester League!) */}
@@ -306,8 +374,21 @@ export default function PlayerStatsPage() {
 
           {/* Remaining Unplayed Opponents List */}
           <div className="mb-3">
-            <div className="fw-bold small mb-2">
-              ⏳ รายชื่อคู่แข่งที่เหลือทั้งลีค (ยังไม่เคยแข่ง — {selectedPlayer.remainingMatches} คน จาก {selectedPlayer.totalGroupMatches} คน)
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <div className="fw-bold small">
+                ⏳ รายชื่อคู่แข่งที่เหลือทั้งลีค (ยังไม่เคยแข่ง — {selectedPlayer.remainingMatches} คน จาก {selectedPlayer.totalGroupMatches} คน)
+              </div>
+              {selectedPlayer.unplayedOpponents.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline-success"
+                  className="py-1 px-2 d-inline-flex align-items-center gap-1"
+                  style={{ fontSize: '0.76rem' }}
+                  onClick={() => setShowRemainingShare(true)}
+                >
+                  <Share2 size={13} /> แชร์ลง LINE (รูป / ข้อความ)
+                </Button>
+              )}
             </div>
             {selectedPlayer.unplayedOpponents.length === 0 ? (
               <div className="small text-success fw-semibold">
@@ -647,6 +728,89 @@ export default function PlayerStatsPage() {
           onHide={() => setShowCoinHistory(false)}
           initialPlayerId={selectedPlayer?.id || 'ALL'}
         />
+      )}
+
+      {/* Share Remaining Opponents Modal (Text / Image / LINE) */}
+      {selectedPlayer && (
+        <Modal show={showRemainingShare} onHide={() => setShowRemainingShare(false)} centered scrollable>
+          <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
+            <Modal.Title className="fs-6 fw-bold">📤 แชร์รายชื่อคู่แข่งที่เหลือ (เลือกแบบรูปหรือข้อความ)</Modal.Title>
+          </Modal.Header>
+          <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)', maxHeight: '72vh', overflowY: 'auto' }}>
+            <div
+              ref={remainingPosterRef}
+              className="p-3"
+              style={{
+                background: theme.colors.bg,
+                color: theme.colors.text,
+                border: `2px solid ${theme.colors.primary}`,
+                borderRadius: 14
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between gap-2 pb-2 mb-2" style={{ borderBottom: `1px solid ${theme.colors.border}` }}>
+                <div className="d-flex align-items-center gap-2">
+                  <ClubLogo logoUrl={league.branding?.logoUrl} clubName={league.name} variant="poster" />
+                  <div>
+                    <div className="fw-bold" style={{ color: theme.colors.primary, fontSize: '0.95rem' }}>{league.name}</div>
+                    <div style={{ fontSize: '0.72rem', color: theme.colors.textMuted }}>
+                      {selectedSeason || league.subtitle} • รายชื่อคู่แข่งที่เหลือ
+                    </div>
+                  </div>
+                </div>
+                <span className="badge bg-info text-dark">เหลือ {selectedPlayer.remainingMatches} คน</span>
+              </div>
+
+              <div className="p-2 mb-2 rounded d-flex justify-content-between align-items-center flex-wrap gap-2" style={{ background: theme.colors.surfaceAlt }}>
+                <div>
+                  <div className="fw-bold">{selectedPlayer.name}</div>
+                  <div style={{ fontSize: '0.74rem', color: theme.colors.textMuted }}>
+                    สาย {selectedPlayer.group_name || '-'} • 🎯 แต้มต่อ {selectedPlayer.handicap || '0'}
+                  </div>
+                </div>
+                <div className="text-end">
+                  <div className="fw-bold" style={{ color: theme.colors.primary, fontSize: '0.9rem' }}>
+                    แข่งแล้ว {selectedPlayer.played}/{selectedPlayer.totalGroupMatches} ({selectedPlayer.completionPct}%)
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: theme.colors.textMuted }}>
+                    เหลืออีก {selectedPlayer.remainingMatches} นัด
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: selectedPlayer.unplayedOpponents.length > 8 ? '1fr 1fr' : '1fr', gap: 6 }}>
+                {selectedPlayer.unplayedOpponents.map((opp, idx) => (
+                  <div
+                    key={opp.id}
+                    className="px-2 py-1 rounded d-flex justify-content-between align-items-center gap-1"
+                    style={{ background: theme.colors.surface, border: `1px solid ${theme.colors.border}`, fontSize: '0.76rem' }}
+                  >
+                    <span className="text-truncate">
+                      <strong style={{ color: theme.colors.primary }}>{idx + 1}.</strong> {opp.name}
+                    </span>
+                    <span className="text-nowrap" style={{ fontSize: '0.68rem', color: theme.colors.textMuted }}>
+                      ({opp.group_name || '-'} • {opp.handicap || '0'})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Modal.Body>
+          <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }} className="d-flex flex-wrap gap-1">
+            <Button variant="secondary" size="sm" onClick={() => setShowRemainingShare(false)}>ปิด</Button>
+            <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" onClick={handleCopyRemainingText}>
+              <FileText size={14} /> คัดลอกข้อความ
+            </Button>
+            <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1 fw-bold" onClick={handleShareRemainingLineText}>
+              <Share2 size={14} /> ส่งข้อความไป LINE
+            </Button>
+            <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" disabled={exportingRemaining} onClick={handleCopyRemainingImage}>
+              <Copy size={14} /> คัดลอก / แชร์รูป
+            </Button>
+            <Button size="sm" className="slp-btn-primary d-inline-flex align-items-center gap-1" disabled={exportingRemaining} onClick={handleDownloadRemainingPng}>
+              <Download size={14} /> {exportingRemaining ? '...' : 'PNG'}
+            </Button>
+          </Modal.Footer>
+        </Modal>
       )}
 
       {/* Shareable Player Card PNG Modal (Pro+ Feature) */}
