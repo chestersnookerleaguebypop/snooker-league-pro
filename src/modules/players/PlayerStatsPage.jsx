@@ -307,11 +307,11 @@ export default function PlayerStatsPage() {
           {/* Remaining Unplayed Opponents List */}
           <div className="mb-3">
             <div className="fw-bold small mb-2">
-              ⏳ รายชื่อคู่แข่งที่เหลือ (ยังไม่เคยแข่ง — {selectedPlayer.remainingMatches} คน)
+              ⏳ รายชื่อคู่แข่งที่เหลือทั้งลีค (ยังไม่เคยแข่ง — {selectedPlayer.remainingMatches} คน จาก {selectedPlayer.totalGroupMatches} คน)
             </div>
             {selectedPlayer.unplayedOpponents.length === 0 ? (
               <div className="small text-success fw-semibold">
-                ✅ แข่งครบทุกคนในสายแล้ว!
+                ✅ แข่งครบทุกคนในลีคแล้ว!
               </div>
             ) : (
               <div className="d-flex flex-wrap gap-2">
@@ -328,6 +328,9 @@ export default function PlayerStatsPage() {
                     title="คลิกเพื่อเทียบ H2H กับคนนี้"
                   >
                     <span>{opp.name}</span>
+                    {opp.group_name && (
+                      <Badge bg="secondary" style={{ fontSize: '0.66rem' }}>สาย {opp.group_name}</Badge>
+                    )}
                     <Badge bg="warning" text="dark" style={{ fontSize: '0.68rem' }}>🎯 {opp.handicap}</Badge>
                   </button>
                 ))}

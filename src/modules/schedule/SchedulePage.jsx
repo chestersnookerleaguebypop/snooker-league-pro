@@ -32,37 +32,32 @@ export default function SchedulePage() {
 
   const allGroupFixtures = useMemo(() => {
     const list = []
-    const byGroup = {}
-    players.forEach((p) => {
-      const g = p.group_name || 'A'
-      if (g === 'รอจับสาย') return
-      if (!byGroup[g]) byGroup[g] = []
-      byGroup[g].push(p)
-    })
+    const activePlayers = players.filter((p) => (p.group_name || '') !== 'รอจับสาย')
 
-    Object.entries(byGroup).forEach(([g, grpPlayers]) => {
-      if (groupFilter !== 'ALL' && groupFilter !== g) return
-      for (let i = 0; i < grpPlayers.length; i++) {
-        for (let j = i + 1; j < grpPlayers.length; j++) {
-          const p1 = grpPlayers[i]
-          const p2 = grpPlayers[j]
-          const playedMatch = matches.find(
-            (m) =>
-              (m.player1_id === p1.id && m.player2_id === p2.id) ||
-              (m.player1_id === p2.id && m.player2_id === p1.id)
-          )
-          const id = `${p1.id}_${p2.id}`
-          list.push({
-            id,
-            group: g,
-            p1,
-            p2,
-            playedMatch,
-            handicap: playedMatch?.handicap || fixtureHandicaps[id] || ''
-          })
-        }
+    for (let i = 0; i < activePlayers.length; i++) {
+      for (let j = i + 1; j < activePlayers.length; j++) {
+        const p1 = activePlayers[i]
+        const p2 = activePlayers[j]
+        const g1 = p1.group_name || 'A'
+        const g2 = p2.group_name || 'A'
+        if (groupFilter !== 'ALL' && g1 !== groupFilter && g2 !== groupFilter) continue
+
+        const playedMatch = matches.find(
+          (m) =>
+            (m.player1_id === p1.id && m.player2_id === p2.id) ||
+            (m.player1_id === p2.id && m.player2_id === p1.id)
+        )
+        const id = `${p1.id}_${p2.id}`
+        list.push({
+          id,
+          group: g1 === g2 ? g1 : `${g1} vs ${g2}`,
+          p1,
+          p2,
+          playedMatch,
+          handicap: playedMatch?.handicap || fixtureHandicaps[id] || ''
+        })
       }
-    })
+    }
     return list
   }, [players, matches, fixtureHandicaps, groupFilter])
 

@@ -1,8 +1,17 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.5'
+export const APP_VERSION = '1.5.6'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.6',
+    date: '2026-12-29',
+    title: 'Full-League Remaining Opponents & Cross-Group Schedule Fixtures',
+    changes: [
+      'ปรับระบบคำนวณคู่แข่งที่เหลือ (Remaining Matches & % ความคืบหน้า) ให้แสดงคู่แข่งที่ยังไม่ได้แข่งครบทุกคนในลีค (ทุกสาย ไม่จำกัดเฉพาะสายเดียวกัน) พร้อมป้ายสายและแต้มต่อ',
+      'อัปเกรดหน้าตารางแข่งขัน (Schedule) ให้แสดงคู่แข่งครบทุกคู่แบบพบกันหมดทั้งลีค (รวมคู่ข้ามสาย เช่น สาย A vs B) และกรองดูรายคนได้ครบทุกคนที่เหลือ'
+    ]
+  },
   {
     version: '1.5.5',
     date: '2026-12-29',

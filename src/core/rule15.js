@@ -94,16 +94,17 @@ export function computeStandings(players = [], matches = [], groupFilter = 'ALL'
     }
   })
 
-  // Compute remaining opponents & completion % within each player's group
+  // Compute ALL remaining opponents & completion % across the ENTIRE season (not just intra-group)
   const allList = Object.values(map).map((item) => {
-    const grp = item.group_name
-    const isAssigned = grp && grp !== 'รอจับสาย' && grp !== '-'
-    const groupMates = isAssigned
-      ? players.filter((other) => other.id !== item.id && other.group_name === grp)
-      : []
+    const allOpponents = players.filter((other) => other.id !== item.id)
     const playedSet = playedOpponentsMap[item.id] || new Set()
-    const unplayedOpponents = groupMates
+    const unplayedOpponents = allOpponents
       .filter((other) => !playedSet.has(other.id))
+      .sort((a, b) => {
+        const gCmp = String(a.group_name || '').localeCompare(String(b.group_name || ''), 'th')
+        if (gCmp !== 0) return gCmp
+        return String(a.name || '').localeCompare(String(b.name || ''), 'th')
+      })
       .map((other) => ({
         id: other.id,
         name: other.name,
@@ -111,7 +112,7 @@ export function computeStandings(players = [], matches = [], groupFilter = 'ALL'
         handicap: other.handicap && String(other.handicap).trim() !== '' ? String(other.handicap).trim() : '0'
       }))
 
-    const totalGroupMatches = groupMates.length
+    const totalGroupMatches = allOpponents.length
     const completedGroupMatches = totalGroupMatches - unplayedOpponents.length
     const completionPct =
       totalGroupMatches > 0 ? Math.min(100, Math.round((completedGroupMatches / totalGroupMatches) * 100)) : 0
