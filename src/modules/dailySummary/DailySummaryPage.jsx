@@ -10,7 +10,7 @@ import DatePickerInput from '../../components/DatePickerInput'
 import ClubLogo from '../branding/ClubLogo'
 
 export default function DailySummaryPage() {
-  const { league, theme, features, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
+  const { league, theme, features, isAdmin, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
 
@@ -124,7 +124,11 @@ export default function DailySummaryPage() {
             <h5 className="fw-bold mb-1 d-flex align-items-center gap-2">
               <FileText size={18} className="slp-primary-text" /> สรุปผลการแข่งขัน {selectedSeason ? `(${selectedSeason})` : ''} — {visibleMatches.length} แมตช์
             </h5>
-            <div className="small slp-muted">เลือกดูผลแข่งรายวันหรือทั้งหมด พร้อมส่งผลได้ทั้งแบบรูปโปสเตอร์และข้อความลง LINE</div>
+            <div className="small slp-muted">
+              {isAdmin
+                ? 'เลือกดูผลแข่งรายวันหรือทั้งหมด พร้อมส่งผลได้ทั้งแบบรูปโปสเตอร์และข้อความลง LINE (เฉพาะ Admin)'
+                : 'เลือกดูผลการแข่งขันรายวันหรือทั้งหมดของซีซั่นนี้'}
+            </div>
           </div>
 
           <div className="d-flex gap-1">
@@ -154,7 +158,7 @@ export default function DailySummaryPage() {
             <div className="small slp-muted">แสดงผลการแข่งขันทั้งหมดเรียงจากวันล่าสุด</div>
           )}
 
-          {visibleMatches.length > 0 && (
+          {isAdmin && visibleMatches.length > 0 && (
             <div className="d-flex gap-2 flex-wrap">
               <Button size="sm" className="slp-btn-primary text-nowrap d-inline-flex align-items-center gap-1" onClick={() => setShowShareModal(true)}>
                 <ImageIcon size={14} /> แชร์รูป / ข้อความ

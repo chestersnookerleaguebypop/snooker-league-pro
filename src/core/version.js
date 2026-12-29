@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.10'
+export const APP_VERSION = '1.5.11'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.11',
+    date: '2026-12-29',
+    title: 'Admin-Only Share/Send Controls on Daily Summary Page',
+    changes: [
+      'จำกัดปุ่มส่ง/แชร์สรุปผลการแข่งขัน (รูปโปสเตอร์, คัดลอกข้อความ, ส่งไป LINE) บนหน้าสรุปผลให้แสดงเฉพาะ Admin ที่ล็อกอินแล้วเท่านั้น (ผู้ชมทั่วไปดูผลแข่งได้อย่างเดียว)'
+    ]
+  },
   {
     version: '1.5.10',
     date: '2026-12-29',
