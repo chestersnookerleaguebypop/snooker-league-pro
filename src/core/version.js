@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.3'
+export const APP_VERSION = '1.5.4'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.4',
+    date: '2026-12-29',
+    title: 'Fix Scrollbar in Season Rollover Wizard Modal',
+    changes: [
+      'แก้บั๊ก Modal หน้าเปิดซีซั่นใหม่ (Rollover Wizard) ที่ไม่มีแถบเลื่อน (Scrollbar) โดยย้าย Form ไปไว้ใน Modal.Body และกำหนด overflowY: auto ให้เลื่อนลงดูหัวข้อ 3 (ดึงนักกีฬาเก่า) และปุ่มยืนยันได้ลื่นไหลทั้งบนคอมและมือถือ'
+    ]
+  },
   {
     version: '1.5.3',
     date: '2026-12-29',

@@ -361,8 +361,8 @@ export default function SeasonsAdminTab() {
             <RefreshCw size={17} className="slp-primary-text" /> เปิดซีซั่นใหม่ (Season Rollover Wizard)
           </Modal.Title>
         </Modal.Header>
-        <Form onSubmit={handleCreateSeason}>
-          <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)' }} className="d-flex flex-column gap-3">
+        <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)', maxHeight: '72vh', overflowY: 'auto' }}>
+          <Form id="rollover-wizard-form" onSubmit={handleCreateSeason} className="d-flex flex-column gap-3">
             {/* Step 1: Season Rules & Coin Policy */}
             <div className="slp-card-alt p-3">
               <div className="fw-bold small slp-primary-text mb-2">1. ตั้งค่าซีซั่นใหม่ &amp; นโยบายคอยน์</div>
@@ -609,14 +609,14 @@ export default function SeasonsAdminTab() {
                 ❌ ไม่เล่นต่อ: <strong className="text-danger">{optOutList.length} คน</strong>
               </span>
             </div>
-          </Modal.Body>
-          <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }}>
-            <Button variant="outline-secondary" onClick={() => setShowWizard(false)}>ยกเลิก</Button>
-            <Button type="submit" className="slp-btn-primary d-inline-flex align-items-center gap-1">
-              <CheckCircle2 size={15} /> ยืนยันเปิดซีซั่น {seasonName.trim() || 'ใหม่'}
-            </Button>
-          </Modal.Footer>
-        </Form>
+          </Form>
+        </Modal.Body>
+        <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }}>
+          <Button variant="outline-secondary" onClick={() => setShowWizard(false)}>ยกเลิก</Button>
+          <Button type="submit" form="rollover-wizard-form" className="slp-btn-primary d-inline-flex align-items-center gap-1">
+            <CheckCircle2 size={15} /> ยืนยันเปิดซีซั่น {seasonName.trim() || 'ใหม่'}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </div>
   )
