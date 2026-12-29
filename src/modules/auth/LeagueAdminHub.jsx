@@ -18,6 +18,7 @@ import SeasonsAdminTab from '../seasons/SeasonsAdminTab'
 import FinanceAdminTab from '../finance/FinanceAdminTab'
 import CoinHistoryModal from '../coins/CoinHistoryModal'
 import PlayerAvatar from '../players/PlayerAvatar'
+import HandicapAnalyzerModal from '../handicap/HandicapAnalyzerModal'
 
 const COIN_REASON_PRESETS = ['โบนัสเข้าซ้อม', 'โบนัส High Break', 'แลกชั่วโมงโต๊ะ', 'แลกเครื่องดื่ม/อาหาร', 'ปรับยอดโดย Admin']
 const TITLE_PRESETS = ['', '🔥 Hot Hand', '👑 King of Break', '💯 Century Maker', '🛡️ Iron Defense', '⚡ Giant Killer', '🧹 Clean Sweep']
@@ -51,6 +52,7 @@ export default function LeagueAdminHub() {
   const [showAlumniModal, setShowAlumniModal] = useState(false)
   const [alumniPickSearch, setAlumniPickSearch] = useState('')
   const [selectedAlumniIds, setSelectedAlumniIds] = useState({})
+  const [showHandicapAnalyzer, setShowHandicapAnalyzer] = useState(false)
 
   // Match form (with explicit date + clear Player 1 / Player 2 paired frame inputs)
   const [matchDate, setMatchDate] = useState(() => new Date().toISOString().slice(0, 10))
@@ -506,6 +508,20 @@ export default function LeagueAdminHub() {
               )}
             </div>
             <div className="d-flex flex-wrap gap-2">
+              {features.handicapAnalyzer ? (
+                <Button
+                  size="sm"
+                  variant="outline-info"
+                  className="d-inline-flex align-items-center gap-1"
+                  onClick={() => setShowHandicapAnalyzer(true)}
+                >
+                  📊 วิเคราะห์แต้มต่อ
+                </Button>
+              ) : (
+                <Badge bg="secondary" className="py-2 px-2 d-inline-flex align-items-center gap-1">
+                  <Lock size={12} /> วิเคราะห์แต้มต่อ (Pro+)
+                </Badge>
+              )}
               {alumniPlayers.length > 0 && (
                 <Button
                   size="sm"
@@ -867,6 +883,14 @@ export default function LeagueAdminHub() {
             <History size={14} /> ดู Coin Ledger ทั้งหมด
           </Button>
         </div>
+      )}
+
+      {/* Real-Time Handicap Analyzer Modal (Pro+) */}
+      {features.handicapAnalyzer && (
+        <HandicapAnalyzerModal
+          show={showHandicapAnalyzer}
+          onHide={() => setShowHandicapAnalyzer(false)}
+        />
       )}
 
       {/* Pull Alumni / Comeback Players Modal */}

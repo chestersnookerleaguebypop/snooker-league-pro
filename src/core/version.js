@@ -1,8 +1,19 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.14'
+export const APP_VERSION = '1.6.0'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.6.0',
+    date: '2026-12-29',
+    title: 'Real-Time Handicap Analyzer Module (Pro+ / Add-on) with LINE Image/Text Share',
+    changes: [
+      'เพิ่มโมดูล "📊 วิเคราะห์ & ปรับแต้มต่ออัตโนมัติ (Real-Time Handicap Analyzer)" เริ่มต้นที่แพ็กเกจ Pro ขึ้นไป (และซื้อแยกเป็น Add-on ได้ใน Super Admin)',
+      'ดูการคาดการณ์ปรับแต้มต่อแบบ Real-Time ได้ทันทีแม้ลีคยังไม่จบ พร้อมสวิตช์สลับดู "คาดการณ์สดทุกคน" vs "เฉพาะคนที่ครบเกณฑ์ 80%" และตั้งค่าเกณฑ์ % / ขั้นแต้มต่อ (±2/±4, ±1/±2, ±3/±6, ±7/±14) ได้รายลีค',
+      'รองรับแชร์ผลวิเคราะห์แต้มต่อลง LINE ได้ทั้งแบบ ข้อความ (คัดลอก / ส่ง LINE) และ รูปโปสเตอร์ติดโลโก้ร้าน (คัดลอก/แชร์รูป / PNG) + Export CSV + ปุ่มกดปรับใช้ลงระบบใน 1 คลิก',
+      'เพิ่มการ์ด "🔮 ประเมินแต้มต่อลีคหน้า (Real-Time)" ในหน้าประวัตินักกีฬา และสวิตช์ "ใช้แต้มต่อใหม่ที่วิเคราะห์กับซีซั่นใหม่อัตโนมัติ" ในหน้า Season Rollover Wizard'
+    ]
+  },
   {
     version: '1.5.14',
     date: '2026-12-29',

@@ -4,6 +4,7 @@ import { Calendar, PlusCircle, SlidersHorizontal, RefreshCw, Coins, CheckCircle2
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
 import { computeStandings, SCORING_MODES } from '../../core/rule15'
+import { evaluatePlayerHandicap, formatHandicapStr } from '../handicap/handicapEngine'
 
 const FRAME_OPTIONS = [2, 3, 4, 5, 6, 7, 9, 10]
 
@@ -15,6 +16,7 @@ export default function SeasonsAdminTab() {
     expiry,
     seasons,
     selectedSeason,
+    activeSeasonObj,
     setSelectedSeason,
     seasonPlayers,
     seasonMatches,
@@ -30,6 +32,7 @@ export default function SeasonsAdminTab() {
   const [coinMode, setCoinMode] = useState('reset') // 'reset' | 'carry_over'
   const [startingCoins, setStartingCoins] = useState('100')
   const [closePrevSeason, setClosePrevSeason] = useState(true)
+  const [applyAnalyzedHc, setApplyAnalyzedHc] = useState(false)
   const [continuingMap, setContinuingMap] = useState({})
   const [carryDepositMap, setCarryDepositMap] = useState({})
   const [alumniSearch, setAlumniSearch] = useState('')
@@ -41,11 +44,14 @@ export default function SeasonsAdminTab() {
 
   const currentStandingsMap = useMemo(() => {
     const map = {}
-    computeStandings(seasonPlayers, seasonMatches).forEach((row) => {
+    computeStandings(seasonPlayers, seasonMatches, 'ALL', {
+      scoringMode: activeSeasonObj?.scoringMode || 'win3',
+      maxFrames: activeSeasonObj?.maxFrames || 3
+    }).forEach((row) => {
       map[row.id] = row
     })
     return map
-  }, [seasonPlayers, seasonMatches])
+  }, [seasonPlayers, seasonMatches, activeSeasonObj?.scoringMode, activeSeasonObj?.maxFrames])
 
   // Alumni / Comeback players: exist in Master players (from older seasons) but NOT in current seasonPlayers
   const alumniPlayers = useMemo(() => {
@@ -72,6 +78,7 @@ export default function SeasonsAdminTab() {
     setCoinMode('reset')
     setStartingCoins('100')
     setClosePrevSeason(true)
+    setApplyAnalyzedHc(false)
 
     const nextCont = {}
     const nextCarry = {}
@@ -136,11 +143,18 @@ export default function SeasonsAdminTab() {
     const nowStamp = `${today} ${new Date().toTimeString().slice(0, 5)}`
     const startCoinVal = Math.max(0, Number(startingCoins || 0))
 
-    const newRoster = continuingList.map((p) => ({
-      playerId: p.id,
-      group_name: p.group_name || 'A',
-      handicap: p.handicap || '0'
-    }))
+    const newRoster = continuingList.map((p) => {
+      let nextHc = p.handicap || '0'
+      if (features.handicapAnalyzer && applyAnalyzedHc && currentStandingsMap[p.id]) {
+        const evalRes = evaluatePlayerHandicap(currentStandingsMap[p.id], leagueData?.handicapConfig)
+        nextHc = formatHandicapStr(evalRes.officialNewHc)
+      }
+      return {
+        playerId: p.id,
+        group_name: p.group_name || 'A',
+        handicap: nextHc
+      }
+    })
 
     const newSeasonObj = {
       id: `sea_${Date.now().toString(36)}`,
@@ -427,6 +441,16 @@ export default function SeasonsAdminTab() {
                     onChange={(e) => setClosePrevSeason(e.target.checked)}
                     className="small mt-1"
                   />
+                  {features.handicapAnalyzer && (
+                    <Form.Check
+                      type="switch"
+                      id="apply-analyzed-hc"
+                      label="🔮 ใช้แต้มต่อใหม่ที่วิเคราะห์จากซีซั่นนี้ (สำหรับคนที่ครบเกณฑ์ %) กับซีซั่นใหม่อัตโนมัติ"
+                      checked={applyAnalyzedHc}
+                      onChange={(e) => setApplyAnalyzedHc(e.target.checked)}
+                      className="small mt-2 text-info"
+                    />
+                  )}
                 </Col>
               </Row>
             </div>

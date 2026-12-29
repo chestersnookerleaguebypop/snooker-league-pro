@@ -6,13 +6,14 @@ import html2canvas from 'html2canvas'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
 import { computeStandings } from '../../core/rule15'
+import { evaluatePlayerHandicap } from '../handicap/handicapEngine'
 import { copyTextReliable, copyOrShareElementImage } from '../../utils/sharePosterHelper'
 import ClubLogo from '../branding/ClubLogo'
 import CoinHistoryModal from '../coins/CoinHistoryModal'
 import PlayerAvatar from './PlayerAvatar'
 
 export default function PlayerStatsPage() {
-  const { league, theme, features, seasonPlayers, seasonMatches, activeSeasonObj, selectedSeason } = useLeague()
+  const { league, leagueData, theme, features, seasonPlayers, seasonMatches, activeSeasonObj, selectedSeason } = useLeague()
   const [searchParams, setSearchParams] = useSearchParams()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
@@ -370,6 +371,61 @@ export default function PlayerStatsPage() {
                 style={{ height: 8 }}
               />
             </div>
+
+            {/* Real-Time Next-Season Handicap Evaluation Card (Pro+ / Add-on) */}
+            {features.handicapAnalyzer ? (() => {
+              const hcEval = evaluatePlayerHandicap(selectedPlayer, leagueData?.handicapConfig)
+              return (
+                <div className="slp-card p-3 mt-3" style={{ borderColor: 'rgba(56, 189, 248, 0.45)' }}>
+                  <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <div className="fw-bold small text-info">🔮 ประเมินแต้มต่อลีคหน้า (Real-Time)</div>
+                    <Badge bg={hcEval.meetsThreshold ? 'success' : 'secondary'} style={{ fontSize: '0.7rem' }}>
+                      {hcEval.meetsThreshold
+                        ? `✅ ผ่านเกณฑ์ ${hcEval.minPct}% (พร้อมปรับจริง)`
+                        : `⏳ คาดการณ์สด (แข่ง ${hcEval.completionPct}% / เกณฑ์ ${hcEval.minPct}%)`}
+                    </Badge>
+                  </div>
+                  <Row className="g-2 text-center">
+                    <Col xs={6} sm={3}>
+                      <div className="slp-card-alt p-2">
+                        <div className="slp-muted" style={{ fontSize: '0.7rem' }}>คะแนนเฉลี่ย</div>
+                        <div className="fw-bold fs-5">{hcEval.avg.toFixed(2)}</div>
+                      </div>
+                    </Col>
+                    <Col xs={6} sm={3}>
+                      <div className="slp-card-alt p-2">
+                        <div className="slp-muted" style={{ fontSize: '0.7rem' }}>แต้มต่อเดิม</div>
+                        <div className="fw-bold fs-5">{hcEval.oldHc}</div>
+                      </div>
+                    </Col>
+                    <Col xs={6} sm={3}>
+                      <div className="slp-card-alt p-2">
+                        <div className="slp-muted" style={{ fontSize: '0.7rem' }}>คาดการณ์การปรับ</div>
+                        <div
+                          className="fw-bold small mt-1"
+                          style={{
+                            color: hcEval.projectedAdj > 0 ? '#10b981' : hcEval.projectedAdj < 0 ? '#ef4444' : 'var(--slp-text-muted)'
+                          }}
+                        >
+                          {hcEval.projectedLabel}
+                        </div>
+                      </div>
+                    </Col>
+                    <Col xs={6} sm={3}>
+                      <div className="slp-card-alt p-2">
+                        <div className="slp-muted" style={{ fontSize: '0.7rem' }}>แต้มต่อใหม่คาดการณ์</div>
+                        <div className="fw-bold fs-5 slp-accent-text">{hcEval.projectedNewHc}</div>
+                      </div>
+                    </Col>
+                  </Row>
+                </div>
+              )
+            })() : (
+              <div className="slp-card p-2 px-3 mt-3 d-flex justify-content-between align-items-center small slp-muted">
+                <span>🔮 ประเมินแต้มต่อลีคหน้าอัตโนมัติ (Real-Time)</span>
+                <Badge bg="secondary"><Lock size={11} className="me-1" /> แพ็กเกจ Pro ขึ้นไป</Badge>
+              </div>
+            )}
           </div>
 
           {/* Remaining Unplayed Opponents List */}
