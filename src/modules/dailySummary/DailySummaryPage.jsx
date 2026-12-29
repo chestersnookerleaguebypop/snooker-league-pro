@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react'
-import { Button, Badge } from 'react-bootstrap'
-import { FileText, Copy, Lock, Share2, Calendar } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Button, Badge, Modal } from 'react-bootstrap'
+import { FileText, Copy, Lock, Share2, Calendar, Download, Image as ImageIcon } from 'lucide-react'
+import html2canvas from 'html2canvas'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
+import { getPackageLimits } from '../../core/featureFlags'
+import { copyTextReliable, copyOrShareElementImage } from '../../utils/sharePosterHelper'
 import DatePickerInput from '../../components/DatePickerInput'
+import ClubLogo from '../branding/ClubLogo'
 
 export default function DailySummaryPage() {
-  const { league, features, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
+  const { league, theme, features, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
 
@@ -15,6 +19,9 @@ export default function DailySummaryPage() {
     const latest = matches[matches.length - 1]?.date
     return latest || new Date().toISOString().slice(0, 10)
   })
+  const [showShareModal, setShowShareModal] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const posterRef = useRef(null)
 
   const playerMap = useMemo(() => {
     const m = {}
@@ -39,11 +46,15 @@ export default function DailySummaryPage() {
     )
   }
 
+  const limits = getPackageLimits(league.packageId)
+  const posterMatches = viewScope === 'all' ? visibleMatches.slice(0, 30) : visibleMatches
+
   const buildLineSummaryText = () => {
+    const seasonTag = selectedSeason ? ` (${selectedSeason})` : ''
     const headerTitle =
       viewScope === 'all'
-        ? `🏆 สรุปผลการแข่งขันทั้งหมด ${league.name} (${visibleMatches.length} แมตช์)`
-        : `🏆 สรุปผลการแข่งขัน ${league.name}\n📅 ประจำวันที่ ${selectedDate} (${visibleMatches.length} แมตช์)`
+        ? `🏆 สรุปผลการแข่งขันทั้งหมด ${league.name}${seasonTag} (${visibleMatches.length} แมตช์)`
+        : `🏆 สรุปผลการแข่งขัน ${league.name}${seasonTag}\n📅 ประจำวันที่ ${selectedDate} (${visibleMatches.length} แมตช์)`
     const lines = [
       headerTitle,
       '---------------------------',
@@ -58,30 +69,51 @@ export default function DailySummaryPage() {
     return lines.join('\n')
   }
 
-  const handleCopyLineText = async () => {
-    const text = buildLineSummaryText()
-    try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text)
-      } else {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        ta.style.position = 'fixed'
-        ta.style.opacity = '0'
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
-      }
-      toast.success('📋 คัดลอกสรุปผลสำหรับส่งเข้ากลุ่ม LINE แล้ว!')
-    } catch {
-      toast.error('ไม่สามารถคัดลอกได้')
-    }
+  const handleCopyLineText = () => {
+    copyTextReliable(buildLineSummaryText(), '📋 คัดลอกข้อความสรุปผลสำหรับส่งเข้ากลุ่ม LINE แล้ว!')
   }
 
   const handleShareLine = () => {
     const text = buildLineSummaryText()
     window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  const getPosterFileName = () => {
+    const tag = viewScope === 'all' ? 'all_results' : selectedDate
+    return `${league.slug}_summary_${tag}.png`
+  }
+
+  const handleCopyOrSharePoster = async () => {
+    if (!posterRef.current) return
+    setExporting(true)
+    try {
+      await copyOrShareElementImage(posterRef.current, getPosterFileName(), theme.colors.bg)
+    } catch {
+      toast.error('คัดลอกรูปไม่ได้ (กรุณากดปุ่มดาวน์โหลด PNG)')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleDownloadPoster = async () => {
+    if (!posterRef.current) return
+    setExporting(true)
+    try {
+      const canvas = await html2canvas(posterRef.current, {
+        scale: 2,
+        backgroundColor: theme.colors.bg,
+        useCORS: true
+      })
+      const a = document.createElement('a')
+      a.download = getPosterFileName()
+      a.href = canvas.toDataURL('image/png')
+      a.click()
+      toast.success(`⬇️ ดาวน์โหลดรูป "${getPosterFileName()}" เรียบร้อย!`)
+    } catch {
+      toast.error('สร้างรูปไม่สำเร็จ')
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -92,7 +124,7 @@ export default function DailySummaryPage() {
             <h5 className="fw-bold mb-1 d-flex align-items-center gap-2">
               <FileText size={18} className="slp-primary-text" /> สรุปผลการแข่งขัน {selectedSeason ? `(${selectedSeason})` : ''} — {visibleMatches.length} แมตช์
             </h5>
-            <div className="small slp-muted">เลือกดูผลแข่งรายวันหรือทั้งหมด พร้อมคัดลอก/แชร์ส่งเข้ากลุ่ม LINE ได้ทันที</div>
+            <div className="small slp-muted">เลือกดูผลแข่งรายวันหรือทั้งหมด พร้อมส่งผลได้ทั้งแบบรูปโปสเตอร์และข้อความลง LINE</div>
           </div>
 
           <div className="d-flex gap-1">
@@ -124,11 +156,14 @@ export default function DailySummaryPage() {
 
           {visibleMatches.length > 0 && (
             <div className="d-flex gap-2 flex-wrap">
+              <Button size="sm" className="slp-btn-primary text-nowrap d-inline-flex align-items-center gap-1" onClick={() => setShowShareModal(true)}>
+                <ImageIcon size={14} /> แชร์รูป / ข้อความ
+              </Button>
               <Button size="sm" className="slp-btn-outline text-nowrap d-inline-flex align-items-center gap-1" onClick={handleCopyLineText}>
-                <Copy size={13} /> คัดลอกลงกลุ่ม LINE
+                <Copy size={13} /> คัดลอกข้อความ
               </Button>
               <Button size="sm" variant="success" className="text-nowrap fw-bold d-inline-flex align-items-center gap-1" onClick={handleShareLine}>
-                <Share2 size={13} /> แชร์ไป LINE
+                <Share2 size={13} /> LINE
               </Button>
             </div>
           )}
@@ -189,6 +224,105 @@ export default function DailySummaryPage() {
           })}
         </div>
       )}
+
+      {/* Share Match Results Poster / Text Modal */}
+      <Modal show={showShareModal} onHide={() => setShowShareModal(false)} centered scrollable>
+        <Modal.Header closeButton style={{ background: 'var(--slp-surface)', color: 'var(--slp-text)', borderColor: 'var(--slp-border)' }}>
+          <Modal.Title className="fs-6 fw-bold">📤 ส่งสรุปผลการแข่งขัน (เลือกแบบรูปหรือข้อความ)</Modal.Title>
+        </Modal.Header>
+        <Modal.Body style={{ background: 'var(--slp-bg)', color: 'var(--slp-text)', maxHeight: '72vh', overflowY: 'auto' }}>
+          <div
+            ref={posterRef}
+            className="p-3"
+            style={{
+              background: theme.colors.bg,
+              color: theme.colors.text,
+              border: `2px solid ${theme.colors.primary}`,
+              borderRadius: 14
+            }}
+          >
+            <div className="d-flex align-items-center justify-content-between gap-2 pb-2 mb-3" style={{ borderBottom: `1px solid ${theme.colors.border}` }}>
+              <div className="d-flex align-items-center gap-2">
+                <ClubLogo logoUrl={league.branding?.logoUrl} clubName={league.name} variant="poster" />
+                <div>
+                  <div className="fw-bold" style={{ color: theme.colors.primary, fontSize: '0.98rem' }}>{league.name}</div>
+                  <div style={{ fontSize: '0.74rem', color: theme.colors.textMuted }}>
+                    {selectedSeason || league.subtitle} • {viewScope === 'all' ? `สรุปผลล่าสุด (${posterMatches.length} แมตช์)` : `ประจำวันที่ ${selectedDate}`}
+                  </div>
+                </div>
+              </div>
+              <Badge bg="success">{visibleMatches.length} แมตช์</Badge>
+            </div>
+
+            <div className="d-flex flex-column gap-2">
+              {posterMatches.map((m, idx) => {
+                const p1 = playerMap[m.player1_id]
+                const p2 = playerMap[m.player2_id]
+                const s1 = Number(m.score1 || 0)
+                const s2 = Number(m.score2 || 0)
+                const p1Win = s1 > s2
+                const p2Win = s2 > s1
+                return (
+                  <div
+                    key={m.id}
+                    className="px-2 py-2 rounded"
+                    style={{ background: theme.colors.surface, border: `1px solid ${theme.colors.border}` }}
+                  >
+                    <div className="d-flex justify-content-between align-items-center gap-2" style={{ fontSize: '0.82rem' }}>
+                      <div className="flex-fill text-end text-truncate" style={{ fontWeight: p1Win ? 700 : 400, color: p1Win ? '#10b981' : theme.colors.textMuted }}>
+                        {p1Win && '🏆 '}{p1?.name || 'P1'}
+                      </div>
+                      <div
+                        className="px-2 py-1 rounded fw-bold text-nowrap"
+                        style={{ background: theme.colors.surfaceAlt, fontSize: '0.82rem' }}
+                      >
+                        <span style={{ color: p1Win ? '#10b981' : theme.colors.textMuted }}>{s1}</span>
+                        <span className="mx-1" style={{ color: theme.colors.textMuted }}>-</span>
+                        <span style={{ color: p2Win ? '#10b981' : theme.colors.textMuted }}>{s2}</span>
+                      </div>
+                      <div className="flex-fill text-start text-truncate" style={{ fontWeight: p2Win ? 700 : 400, color: p2Win ? '#10b981' : theme.colors.textMuted }}>
+                        {p2?.name || 'P2'}{p2Win && ' 🏆'}
+                      </div>
+                    </div>
+                    {(viewScope === 'all' || m.handicap) && (
+                      <div className="text-center mt-1" style={{ fontSize: '0.68rem', color: theme.colors.textMuted }}>
+                        #{idx + 1}{viewScope === 'all' ? ` • ${m.date || '-'}` : ''}{m.handicap ? ` • 🎯 ${m.handicap}` : ''}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {viewScope === 'all' && visibleMatches.length > 30 && (
+              <div className="text-center mt-2" style={{ fontSize: '0.7rem', color: theme.colors.textMuted }}>
+                (แสดง 30 แมตช์ล่าสุดจากทั้งหมด {visibleMatches.length} แมตช์ในรูปโปสเตอร์)
+              </div>
+            )}
+
+            {limits.posterWatermark && (
+              <div className="text-center mt-2 pt-2" style={{ borderTop: `1px solid ${theme.colors.border}`, fontSize: '0.7rem', color: theme.colors.textMuted }}>
+                🎱 Powered by Snooker League Pro
+              </div>
+            )}
+          </div>
+        </Modal.Body>
+        <Modal.Footer style={{ background: 'var(--slp-surface)', borderColor: 'var(--slp-border)' }} className="d-flex flex-wrap gap-1">
+          <Button variant="secondary" size="sm" onClick={() => setShowShareModal(false)}>ปิด</Button>
+          <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" onClick={handleCopyLineText}>
+            <FileText size={14} /> คัดลอกข้อความ
+          </Button>
+          <Button size="sm" variant="success" className="d-inline-flex align-items-center gap-1 fw-bold" onClick={handleShareLine}>
+            <Share2 size={14} /> ส่งข้อความไป LINE
+          </Button>
+          <Button size="sm" className="slp-btn-outline d-inline-flex align-items-center gap-1" disabled={exporting} onClick={handleCopyOrSharePoster}>
+            <Copy size={14} /> คัดลอก / แชร์รูป
+          </Button>
+          <Button size="sm" className="slp-btn-primary d-inline-flex align-items-center gap-1" disabled={exporting} onClick={handleDownloadPoster}>
+            <Download size={14} /> {exporting ? '...' : 'PNG'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   )
 }

@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.9'
+export const APP_VERSION = '1.5.10'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.10',
+    date: '2026-12-29',
+    title: 'Share Daily/All Match Summary as Image Poster or Text to LINE',
+    changes: [
+      'เพิ่มปุ่ม "📸 แชร์รูป / ข้อความ" ในหน้าสรุปผลการแข่งขัน (รองรับทั้งโหมดรายวันและผลทั้งหมด) สร้างโปสเตอร์ติดโลโก้ร้านพร้อมไฮไลต์ผู้ชนะสีเขียว เลือกได้ทั้ง คัดลอกข้อความ, ส่งข้อความไป LINE, คัดลอก/แชร์รูป และดาวน์โหลด PNG'
+    ]
+  },
   {
     version: '1.5.9',
     date: '2026-12-29',
