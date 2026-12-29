@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.8'
+export const APP_VERSION = '1.5.9'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.9',
+    date: '2026-12-29',
+    title: 'Move Head-to-Head (H2H) Section Directly Below Remaining Opponents',
+    changes: [
+      'ย้ายกล่องเปรียบเทียบสถิติ Head-to-Head (H2H) + AI วิเคราะห์โอกาสชนะ ขึ้นมาวางต่อจากรายชื่อคู่แข่งที่เหลือโดยตรง เพื่อให้กดคลิกชื่อคู่แข่งที่เหลือแล้วเห็นผลเทียบ H2H ทันทีไม่ต้องเลื่อนลงล่าง'
+    ]
+  },
   {
     version: '1.5.8',
     date: '2026-12-29',

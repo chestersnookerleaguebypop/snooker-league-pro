@@ -357,7 +357,7 @@ export default function PlayerStatsPage() {
             <div className="slp-card p-2 px-3 mt-3">
               <div className="d-flex justify-content-between align-items-center small mb-1 flex-wrap gap-1">
                 <span>
-                  📊 ความคืบหน้าในสาย: แข่งแล้ว <strong>{selectedPlayer.played}</strong> นัด • ยังไม่แข่ง{' '}
+                  📊 ความคืบหน้าทั้งลีค: แข่งแล้ว <strong>{selectedPlayer.played}</strong> นัด • ยังไม่แข่ง{' '}
                   <strong className="slp-accent-text">{selectedPlayer.remainingMatches}</strong> นัด
                 </span>
                 <Badge bg={selectedPlayer.completionPct >= 90 ? 'success' : 'info'} text={selectedPlayer.completionPct >= 90 ? 'light' : 'dark'}>
@@ -419,6 +419,86 @@ export default function PlayerStatsPage() {
             )}
           </div>
 
+          {/* 2. Head-to-Head Comparison (Right below Remaining Opponents for 1-click H2H compare!) */}
+          <div className="slp-card-alt p-3 mb-3">
+            <h6 className="fw-bold mb-3 d-flex align-items-center gap-2">
+              <Swords size={17} className="slp-primary-text" /> เปรียบเทียบสถิติ Head-to-Head (H2H)
+            </h6>
+            <Row className="g-2 mb-3">
+              <Col xs={6}>
+                <Form.Select className="slp-select" value={activeP1?.id || ''} onChange={(e) => setP1Id(e.target.value)}>
+                  {standings.map((p) => (
+                    <option key={p.id} value={p.id}>#{p.rank} {p.name}</option>
+                  ))}
+                </Form.Select>
+              </Col>
+              <Col xs={6}>
+                <Form.Select className="slp-select" value={activeP2?.id || ''} onChange={(e) => setP2Id(e.target.value)}>
+                  {standings.map((p) => (
+                    <option key={p.id} value={p.id}>#{p.rank} {p.name}</option>
+                  ))}
+                </Form.Select>
+              </Col>
+            </Row>
+
+            {activeP1 && activeP2 && activeP1.id !== activeP2.id && (
+              <>
+                <Row className="g-2 text-center mb-3">
+                  <Col xs={4}>
+                    <div className="slp-card p-2 p-sm-3">
+                      <div className="fw-bold text-truncate">{activeP1.name}</div>
+                      <div className="fs-3 fw-bold slp-primary-text">{h2hSummary.p1Wins}</div>
+                      <div className="small slp-muted">Win Rate {activeP1.winRate}% • HB {activeP1.highBreak || 0}</div>
+                    </div>
+                  </Col>
+                  <Col xs={4} className="d-flex flex-column justify-content-center align-items-center">
+                    <div className="fw-bold slp-accent-text">VS</div>
+                    <div className="small slp-muted">เจอกัน {h2hMatches.length} ครั้ง</div>
+                  </Col>
+                  <Col xs={4}>
+                    <div className="slp-card p-2 p-sm-3">
+                      <div className="fw-bold text-truncate">{activeP2.name}</div>
+                      <div className="fs-3 fw-bold slp-accent-text">{h2hSummary.p2Wins}</div>
+                      <div className="small slp-muted">Win Rate {activeP2.winRate}% • HB {activeP2.highBreak || 0}</div>
+                    </div>
+                  </Col>
+                </Row>
+
+                {/* AI Win Prediction (Advance) */}
+                <div className="slp-card p-3">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <div className="fw-bold small d-flex align-items-center gap-1">
+                      <Sparkles size={15} className="slp-primary-text" /> AI วิเคราะห์โอกาสชนะก่อนแข่ง (%)
+                    </div>
+                    {!features.aiPredict ? (
+                      <Badge bg="secondary" className="d-inline-flex align-items-center gap-1">
+                        <Lock size={11} /> แพ็กเกจ Advance
+                      </Badge>
+                    ) : (
+                      <Badge bg="warning" text="dark">AI Advance</Badge>
+                    )}
+                  </div>
+                  {features.aiPredict ? (
+                    <>
+                      <div className="d-flex justify-content-between small fw-bold mb-1">
+                        <span className="slp-primary-text">{activeP1.name} ({aiProb.p1}%)</span>
+                        <span className="slp-accent-text">{activeP2.name} ({aiProb.p2}%)</span>
+                      </div>
+                      <ProgressBar style={{ height: 10 }}>
+                        <ProgressBar variant="info" now={aiProb.p1} key={1} />
+                        <ProgressBar variant="warning" now={aiProb.p2} key={2} />
+                      </ProgressBar>
+                    </>
+                  ) : (
+                    <div className="small slp-muted">
+                      อัปเกรดเป็นแพ็กเกจ Advance (หรือกดสลับในแถบ Demo สด) เพื่อเปิดดูเปอร์เซ็นต์โอกาสชนะที่วิเคราะห์ด้วย AI
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
           {/* Match History of Selected Player */}
           <div>
             <div className="fw-bold small mb-2">
@@ -470,86 +550,6 @@ export default function PlayerStatsPage() {
           </div>
         </div>
       )}
-
-      {/* 2. Head-to-Head Comparison */}
-      <div className="slp-card p-3 p-md-4">
-        <h5 className="fw-bold mb-3 d-flex align-items-center gap-2">
-          <Swords size={18} className="slp-primary-text" /> เปรียบเทียบสถิติ Head-to-Head (H2H)
-        </h5>
-        <Row className="g-2 mb-3">
-          <Col xs={6}>
-            <Form.Select className="slp-select" value={activeP1?.id || ''} onChange={(e) => setP1Id(e.target.value)}>
-              {standings.map((p) => (
-                <option key={p.id} value={p.id}>#{p.rank} {p.name}</option>
-              ))}
-            </Form.Select>
-          </Col>
-          <Col xs={6}>
-            <Form.Select className="slp-select" value={activeP2?.id || ''} onChange={(e) => setP2Id(e.target.value)}>
-              {standings.map((p) => (
-                <option key={p.id} value={p.id}>#{p.rank} {p.name}</option>
-              ))}
-            </Form.Select>
-          </Col>
-        </Row>
-
-        {activeP1 && activeP2 && activeP1.id !== activeP2.id && (
-          <>
-            <Row className="g-2 text-center mb-3">
-              <Col xs={4}>
-                <div className="slp-card-alt p-2 p-sm-3">
-                  <div className="fw-bold text-truncate">{activeP1.name}</div>
-                  <div className="fs-3 fw-bold slp-primary-text">{h2hSummary.p1Wins}</div>
-                  <div className="small slp-muted">Win Rate {activeP1.winRate}% • HB {activeP1.highBreak || 0}</div>
-                </div>
-              </Col>
-              <Col xs={4} className="d-flex flex-column justify-content-center align-items-center">
-                <div className="fw-bold slp-accent-text">VS</div>
-                <div className="small slp-muted">เจอกัน {h2hMatches.length} ครั้ง</div>
-              </Col>
-              <Col xs={4}>
-                <div className="slp-card-alt p-2 p-sm-3">
-                  <div className="fw-bold text-truncate">{activeP2.name}</div>
-                  <div className="fs-3 fw-bold slp-accent-text">{h2hSummary.p2Wins}</div>
-                  <div className="small slp-muted">Win Rate {activeP2.winRate}% • HB {activeP2.highBreak || 0}</div>
-                </div>
-              </Col>
-            </Row>
-
-            {/* AI Win Prediction (Advance) */}
-            <div className="slp-card-alt p-3">
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <div className="fw-bold small d-flex align-items-center gap-1">
-                  <Sparkles size={15} className="slp-primary-text" /> AI วิเคราะห์โอกาสชนะก่อนแข่ง (%)
-                </div>
-                {!features.aiPredict ? (
-                  <Badge bg="secondary" className="d-inline-flex align-items-center gap-1">
-                    <Lock size={11} /> แพ็กเกจ Advance
-                  </Badge>
-                ) : (
-                  <Badge bg="warning" text="dark">AI Advance</Badge>
-                )}
-              </div>
-              {features.aiPredict ? (
-                <>
-                  <div className="d-flex justify-content-between small fw-bold mb-1">
-                    <span className="slp-primary-text">{activeP1.name} ({aiProb.p1}%)</span>
-                    <span className="slp-accent-text">{activeP2.name} ({aiProb.p2}%)</span>
-                  </div>
-                  <ProgressBar style={{ height: 10 }}>
-                    <ProgressBar variant="info" now={aiProb.p1} key={1} />
-                    <ProgressBar variant="warning" now={aiProb.p2} key={2} />
-                  </ProgressBar>
-                </>
-              ) : (
-                <div className="small slp-muted">
-                  อัปเกรดเป็นแพ็กเกจ Advance (หรือกดสลับในแถบ Demo สด) เพื่อเปิดดูเปอร์เซ็นต์โอกาสชนะที่วิเคราะห์ด้วย AI
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
 
       {/* 3. Unified All Players Directory (Table/Card Switcher + Group Filter + Handicap Badges) */}
       <div className="slp-card p-3 p-md-4">
