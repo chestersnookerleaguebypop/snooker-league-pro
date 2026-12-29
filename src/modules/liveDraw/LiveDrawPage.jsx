@@ -21,7 +21,7 @@ function shuffleArray(arr) {
 }
 
 export default function LiveDrawPage() {
-  const { league, theme, features, isAdmin, expiry, seasonPlayers, seasonMatches, activeSeasonObj, updateLeagueData } = useLeague()
+  const { league, leagueData, theme, features, isAdmin, expiry, seasonPlayers, seasonMatches, activeSeasonObj, updateLeagueData } = useLeague()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
   const standings = useMemo(

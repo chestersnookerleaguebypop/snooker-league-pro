@@ -1,8 +1,16 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.12'
+export const APP_VERSION = '1.5.13'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.13',
+    date: '2026-12-29',
+    title: 'Fix Live Draw Page Crash (Missing leagueData Reference)',
+    changes: [
+      'แก้บั๊กหน้าจับฉลากสด (Live Draw) ที่เปิดไม่ได้เนื่องจากตัวแปร leagueData ตกหล่นตอนเชื่อมต่อ Multi-Season'
+    ]
+  },
   {
     version: '1.5.12',
     date: '2026-12-29',
