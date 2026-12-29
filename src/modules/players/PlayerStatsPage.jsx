@@ -12,12 +12,15 @@ import CoinHistoryModal from '../coins/CoinHistoryModal'
 import PlayerAvatar from './PlayerAvatar'
 
 export default function PlayerStatsPage() {
-  const { league, theme, features, seasonPlayers, seasonMatches } = useLeague()
+  const { league, theme, features, seasonPlayers, seasonMatches, activeSeasonObj } = useLeague()
   const [searchParams, setSearchParams] = useSearchParams()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
 
-  const standings = useMemo(() => computeStandings(players, matches), [players, matches])
+  const standings = useMemo(
+    () => computeStandings(players, matches, 'ALL', { scoringMode: activeSeasonObj?.scoringMode || 'win3', maxFrames: activeSeasonObj?.maxFrames || 3 }),
+    [players, matches, activeSeasonObj?.scoringMode, activeSeasonObj?.maxFrames]
+  )
   const playerMap = useMemo(() => {
     const m = {}
     standings.forEach((p) => { m[p.id] = p })

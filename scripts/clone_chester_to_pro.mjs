@@ -71,7 +71,7 @@ async function fetchAllMatches() {
   while (true) {
     const { data, error } = await chesterDb
       .from('matches')
-      .select('id, match_date, player1_id, player2_id, player1_frames, player2_frames, highest_break_player_id, highest_break_score, season')
+      .select('id, match_date, player1_id, player2_id, player1_frames, player2_frames, player1_points, player2_points, highest_break_player_id, highest_break_score, season')
       .order('match_date', { ascending: true })
       .range(from, from + pageSize - 1)
     if (error) throw new Error('อ่านตาราง matches ไม่สำเร็จ: ' + error.message)
@@ -86,13 +86,28 @@ async function fetchAllMatches() {
 async function main() {
   console.log('🔍 กำลังอ่านข้อมูล Chester League ทุกซีซั่นย้อนหลัง (โหมด Read-Only 100%)...')
 
-  // 1. Read ALL players (exclude SYS system row, keep inactive too for historical seasons!)
+  // 1. Read ALL players (including SYS avatar_url for REG_DATA approved season rosters)
   const { data: rawPlayers, error: pErr } = await chesterDb
     .from('players')
-    .select('id, name, short_code, group_name, handicap, coins_balance, is_active')
+    .select('id, name, short_code, group_name, handicap, coins_balance, is_active, avatar_url')
     .order('name', { ascending: true })
 
   if (pErr) throw new Error('อ่านตาราง players ไม่สำเร็จ: ' + pErr.message)
+
+  // Parse REG_DATA from SYS/ROME storage row (strictly read-only, mirrors Chester's rule15.js)
+  let chesterRegistrations = []
+  const sysRow = (rawPlayers || []).find(
+    (p) => p.short_code === 'SYS' || (p.avatar_url && String(p.avatar_url).includes('REG_DATA:'))
+  )
+  if (sysRow?.avatar_url && String(sysRow.avatar_url).includes('REG_DATA:')) {
+    try {
+      const regPart = String(sysRow.avatar_url).split('REG_DATA:')[1].split(':::')[0]
+      const parsed = JSON.parse(regPart)
+      if (Array.isArray(parsed)) chesterRegistrations = parsed
+    } catch {
+      chesterRegistrations = []
+    }
+  }
 
   // 2. Read ALL matches across ALL seasons
   const rawMatches = await fetchAllMatches()
@@ -129,6 +144,8 @@ async function main() {
     player2_id: m.player2_id,
     score1: Number(m.player1_frames || 0),
     score2: Number(m.player2_frames || 0),
+    points1: m.player1_points !== null && m.player1_points !== undefined ? Number(m.player1_points) : undefined,
+    points2: m.player2_points !== null && m.player2_points !== undefined ? Number(m.player2_points) : undefined,
     season: (m.season || 'Season 1').trim()
   }))
 
@@ -146,13 +163,28 @@ async function main() {
     if (m.date && (!bucket.maxDate || m.date > bucket.maxDate)) bucket.maxDate = m.date
   })
 
-  // Sort seasons newest-first (e.g. Season 4, Season 3, Season 2, Season 1)
+  // Sort seasons newest-first (e.g. Season 4, Season 3, Season 1, ลีคเก่า)
   const sortedSeasonNames = Object.keys(seasonGroups).sort((a, b) => seasonSortKey(b) - seasonSortKey(a))
   const latestSeasonName = sortedSeasonNames[0] || 'Season 4'
 
+  const playerByNameLower = {}
+  cleanPlayers.forEach((p) => {
+    playerByNameLower[p.name.trim().toLowerCase()] = p
+  })
+
   const cleanSeasons = sortedSeasonNames.map((sName, idx) => {
     const info = seasonGroups[sName]
-    const roster = [...info.playerIds]
+    const rosterIds = new Set(info.playerIds)
+
+    // For Season 4 (and any season with approved REG_DATA), include approved registrants even with 0 matches played yet
+    chesterRegistrations
+      .filter((r) => r.season_name === sName && r.is_approved && r.player_name)
+      .forEach((r) => {
+        const matched = playerByNameLower[String(r.player_name).trim().toLowerCase()]
+        if (matched) rosterIds.add(matched.id)
+      })
+
+    const roster = [...rosterIds]
       .map((pid) => {
         const p = playerMap[pid]
         return {
@@ -171,6 +203,7 @@ async function main() {
       closeDate: idx === 0 ? '' : (info.maxDate || ''),
       minMatchPct: 90,
       maxFrames: 3,
+      scoringMode: 'chester_5pt',
       coinMode: 'reset',
       startingCoins: 100,
       roster,

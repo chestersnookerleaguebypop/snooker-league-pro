@@ -21,7 +21,7 @@ function getRankStyle(rank) {
 }
 
 export default function LeaderboardPage() {
-  const { league, leagueData, theme, features, isAdmin, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
+  const { league, leagueData, theme, features, isAdmin, seasonPlayers, seasonMatches, selectedSeason, activeSeasonObj } = useLeague()
   const { t } = useLang()
   const [groupFilter, setGroupFilter] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -44,7 +44,10 @@ export default function LeaderboardPage() {
   }, [players])
 
   const standings = useMemo(() => {
-    const list = computeStandings(players, matches, groupFilter)
+    const list = computeStandings(players, matches, groupFilter, {
+      scoringMode: activeSeasonObj?.scoringMode || 'win3',
+      maxFrames: activeSeasonObj?.maxFrames || 3
+    })
     const q = searchQuery.trim().toLowerCase()
     if (!q) return list
     return list.filter(
@@ -52,7 +55,7 @@ export default function LeaderboardPage() {
         (p.name || '').toLowerCase().includes(q) ||
         (p.short_code || '').toLowerCase().includes(q)
     )
-  }, [players, matches, groupFilter, searchQuery])
+  }, [players, matches, groupFilter, searchQuery, activeSeasonObj?.scoringMode, activeSeasonObj?.maxFrames])
 
   if (!league) return null
 

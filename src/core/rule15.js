@@ -1,10 +1,19 @@
+export const SCORING_MODES = [
+  { id: 'win3', label: 'มาตรฐาน (ชนะ 3 / เสมอ 1 / แพ้ 0)' },
+  { id: 'chester_5pt', label: 'แบบ Chester 5 แต้ม (3-0=5:0, 3-1=4:1, 3-2=3:2)' },
+  { id: 'frames_only', label: 'นับแต้มตามจำนวนเฟรมที่ได้ (1 เฟรม = 1 แต้ม)' }
+]
+
 /**
  * Computes leaderboard standings for a single isolated league.
  * Calculates:
- * - played, won, lost, framesWon, framesLost, points, winRate
+ * - played, won, lost, framesWon, framesLost, points, avgPoints, winRate
  * - groupOpponents, remainingMatches, unplayedOpponents[], completionPct (Rule 15 / 90% tracking)
  */
-export function computeStandings(players = [], matches = [], groupFilter = 'ALL') {
+export function computeStandings(players = [], matches = [], groupFilter = 'ALL', options = {}) {
+  const scoringMode = options?.scoringMode || 'win3'
+  const maxFrames = Number(options?.maxFrames || 3)
+  const poolTotal = Math.max(1, maxFrames * 2 - 1) // Best-of-5 => 5 pts pool
   const map = {}
   const playedOpponentsMap = {}
 
@@ -45,20 +54,43 @@ export function computeStandings(players = [], matches = [], groupFilter = 'ALL'
     if (s1 > s2) {
       p1.won += 1
       p2.lost += 1
-      p1.points += 3
       p1.streak += 1
       p2.streak = 0
       if (s2 === 0) p1.cleanSweeps += 1
     } else if (s2 > s1) {
       p2.won += 1
       p1.lost += 1
-      p2.points += 3
       p2.streak += 1
       p1.streak = 0
       if (s1 === 0) p2.cleanSweeps += 1
+    }
+
+    // Points calculation by scoringMode
+    if (scoringMode === 'chester_5pt') {
+      if (m.points1 !== undefined && m.points1 !== null && m.points2 !== undefined && m.points2 !== null) {
+        p1.points += Number(m.points1)
+        p2.points += Number(m.points2)
+      } else if (s1 > s2) {
+        p1.points += Math.max(s1, poolTotal - s2)
+        p2.points += s2
+      } else if (s2 > s1) {
+        p2.points += Math.max(s2, poolTotal - s1)
+        p1.points += s1
+      } else {
+        p1.points += s1
+        p2.points += s2
+      }
+    } else if (scoringMode === 'frames_only') {
+      p1.points += s1
+      p2.points += s2
     } else {
-      p1.points += 1
-      p2.points += 1
+      // Standard win3
+      if (s1 > s2) p1.points += 3
+      else if (s2 > s1) p2.points += 3
+      else {
+        p1.points += 1
+        p2.points += 1
+      }
     }
   })
 
@@ -101,6 +133,11 @@ export function computeStandings(players = [], matches = [], groupFilter = 'ALL'
 
   list.sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points
+    if (scoringMode === 'chester_5pt') {
+      const avgA = a.played > 0 ? a.points / a.played : 0
+      const avgB = b.played > 0 ? b.points / b.played : 0
+      if (Math.abs(avgB - avgA) > 1e-9) return avgB - avgA
+    }
     const diffA = a.framesWon - a.framesLost
     const diffB = b.framesWon - b.framesLost
     if (diffB !== diffA) return diffB - diffA
@@ -112,6 +149,7 @@ export function computeStandings(players = [], matches = [], groupFilter = 'ALL'
     ...item,
     rank: idx + 1,
     frameDiff: item.framesWon - item.framesLost,
+    avgPoints: item.played > 0 ? (item.points / item.played).toFixed(2) : '0.00',
     winRate: item.played > 0 ? Math.round((item.won / item.played) * 100) : 0
   }))
 }

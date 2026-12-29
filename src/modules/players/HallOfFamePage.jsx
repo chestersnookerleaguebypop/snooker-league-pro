@@ -5,11 +5,15 @@ import { useLeague } from '../../core/leagueContext'
 import { computeStandings } from '../../core/rule15'
 
 export default function HallOfFamePage() {
-  const { league, leagueData, features, seasons, seasonPlayers, seasonMatches, selectedSeason } = useLeague()
+  const { league, leagueData, features, seasons, seasonPlayers, seasonMatches, selectedSeason, activeSeasonObj } = useLeague()
   const players = seasonPlayers || []
   const matches = seasonMatches || []
+  const scoringOpts = { scoringMode: activeSeasonObj?.scoringMode || 'win3', maxFrames: activeSeasonObj?.maxFrames || 3 }
 
-  const standings = useMemo(() => computeStandings(players, matches), [players, matches])
+  const standings = useMemo(
+    () => computeStandings(players, matches, 'ALL', scoringOpts),
+    [players, matches, activeSeasonObj?.scoringMode, activeSeasonObj?.maxFrames]
+  )
 
   if (!league) return null
 
@@ -75,7 +79,7 @@ export default function HallOfFamePage() {
               const sPlayers = Array.isArray(s.roster) && s.roster.length > 0
                 ? s.roster.map((r) => masterPlayers.find((p) => p.id === r.playerId)).filter(Boolean)
                 : masterPlayers
-              const top = computeStandings(sPlayers, sMatches)[0]
+              const top = computeStandings(sPlayers, sMatches, 'ALL', { scoringMode: s.scoringMode || 'win3', maxFrames: s.maxFrames || 3 })[0]
               return (
                 <div key={s.id || s.name} className="slp-card-alt px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
                   <div>

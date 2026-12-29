@@ -21,10 +21,13 @@ function shuffleArray(arr) {
 }
 
 export default function LiveDrawPage() {
-  const { league, leagueData, theme, features, isAdmin, expiry, updateLeagueData } = useLeague()
-  const players = leagueData?.players || []
-  const matches = leagueData?.matches || []
-  const standings = useMemo(() => computeStandings(players, matches), [players, matches])
+  const { league, theme, features, isAdmin, expiry, seasonPlayers, seasonMatches, activeSeasonObj, updateLeagueData } = useLeague()
+  const players = seasonPlayers || []
+  const matches = seasonMatches || []
+  const standings = useMemo(
+    () => computeStandings(players, matches, 'ALL', { scoringMode: activeSeasonObj?.scoringMode || 'win3', maxFrames: activeSeasonObj?.maxFrames || 3 }),
+    [players, matches, activeSeasonObj?.scoringMode, activeSeasonObj?.maxFrames]
+  )
 
   // Draw Mode: 'group' (วงล้อแบ่งสาย A-D ทีละคน) | 'knockout' (วงล้อประกบคู่น็อกเอาท์ทีละคน)
   const [drawMode, setDrawMode] = useState('group')

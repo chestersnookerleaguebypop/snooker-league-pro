@@ -1,8 +1,17 @@
 export const APP_NAME = 'Snooker League Pro'
-export const APP_VERSION = '1.5.0'
+export const APP_VERSION = '1.5.1'
 export const APP_RELEASE_DATE = '2026-12-29'
 
 export const VERSION_HISTORY = [
+  {
+    version: '1.5.1',
+    date: '2026-12-29',
+    title: 'Configurable Scoring Modes (Chester 5-Point System) & Exact 28-Player Season 4 Sync',
+    changes: [
+      'เพิ่มระบบเลือกสูตรคิดคะแนนต่อซีซั่น (Scoring Formula) ในหน้าตั้งค่าซีซั่น: มาตรฐาน (ชนะ 3 แต้ม), แบบ Chester 5 แต้ม (3-0=5:0, 3-1=4:1, 3-2=3:2 พร้อมจัดอันดับตามแต้มเฉลี่ยและผลต่างเฟรม), และนับตามจำนวนเฟรมที่ได้',
+      'อัปเกรดสคริปต์ดึงข้อมูล Chester ให้ดึงรายชื่อผู้สมัครที่อนุมัติแล้ว (REG_DATA) ครบ 28 คนตรงตามเว็บเดิม 100% พร้อมแต้มต่อแมตช์จริง (player1_points/player2_points) และผลแข่งล่าสุด 106 แมตช์ + คอยน์อัปเดตล่าสุด'
+    ]
+  },
   {
     version: '1.5.0',
     date: '2026-12-29',

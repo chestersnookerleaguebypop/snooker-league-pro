@@ -3,7 +3,7 @@ import { Row, Col, Form, Button, Badge, Modal } from 'react-bootstrap'
 import { Calendar, PlusCircle, SlidersHorizontal, RefreshCw, Coins, CheckCircle2, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useLeague } from '../../core/leagueContext'
-import { computeStandings } from '../../core/rule15'
+import { computeStandings, SCORING_MODES } from '../../core/rule15'
 
 const FRAME_OPTIONS = [2, 3, 4, 5, 6, 7, 9, 10]
 
@@ -25,6 +25,7 @@ export default function SeasonsAdminTab() {
   const [seasonName, setSeasonName] = useState('')
   const [minPct, setMinPct] = useState('90')
   const [newMaxFrames, setNewMaxFrames] = useState('3')
+  const [newScoringMode, setNewScoringMode] = useState('win3')
   const [coinMode, setCoinMode] = useState('reset') // 'reset' | 'carry_over'
   const [startingCoins, setStartingCoins] = useState('100')
   const [closePrevSeason, setClosePrevSeason] = useState(true)
@@ -51,6 +52,7 @@ export default function SeasonsAdminTab() {
     setSeasonName(`Season ${seasons.length + 1}`)
     setMinPct('90')
     setNewMaxFrames(String(seasons[0]?.maxFrames || 3))
+    setNewScoringMode(seasons[0]?.scoringMode || 'win3')
     setCoinMode('reset')
     setStartingCoins('100')
     setClosePrevSeason(true)
@@ -116,6 +118,7 @@ export default function SeasonsAdminTab() {
       closeDate: '',
       minMatchPct: Number(minPct || 90),
       maxFrames: Number(newMaxFrames || 3),
+      scoringMode: newScoringMode,
       coinMode,
       startingCoins: startCoinVal,
       roster: newRoster,
@@ -213,6 +216,18 @@ export default function SeasonsAdminTab() {
     toast.success(`ตั้งค่าเฟรมสูงสุดเป็น 0–${val} เฟรมแล้ว (อัปเดต Dropdown หน้าบันทึกผลทันที)`)
   }
 
+  const handleScoringModeChange = (id, mode) => {
+    if (locked) return
+    updateLeagueData((prev) => ({
+      ...prev,
+      seasons: (prev.seasons || []).map((s) =>
+        s.id === id ? { ...s, scoringMode: mode } : s
+      )
+    }))
+    const label = SCORING_MODES.find((m) => m.id === mode)?.label || mode
+    toast.success(`เปลี่ยนสูตรคิดแต้มเป็น "${label}" แล้ว — ตารางคะแนนคำนวณใหม่ทันที!`)
+  }
+
   return (
     <div className="slp-card p-3 p-md-4">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -276,7 +291,7 @@ export default function SeasonsAdminTab() {
                   <Form.Select
                     size="sm"
                     className="slp-select"
-                    style={{ width: 145 }}
+                    style={{ width: 135 }}
                     value={curFrames}
                     disabled={locked}
                     onChange={(e) => handleMaxFramesChange(s.id, e.target.value)}
@@ -286,6 +301,19 @@ export default function SeasonsAdminTab() {
                     ))}
                   </Form.Select>
                 </div>
+                <Form.Select
+                  size="sm"
+                  className="slp-select"
+                  style={{ width: 195 }}
+                  value={s.scoringMode || 'win3'}
+                  disabled={locked}
+                  onChange={(e) => handleScoringModeChange(s.id, e.target.value)}
+                  title="สูตรคิดคะแนนตาราง"
+                >
+                  {SCORING_MODES.map((m) => (
+                    <option key={m.id} value={m.id}>{m.label}</option>
+                  ))}
+                </Form.Select>
                 <Button size="sm" className="slp-btn-outline" disabled={locked} onClick={() => toggleStatus(s.id)}>
                   {s.status === 'active' ? 'ปิดซีซั่น' : 'เปิดอีกครั้ง'}
                 </Button>
@@ -329,6 +357,14 @@ export default function SeasonsAdminTab() {
                 <Col xs={5} sm={3}>
                   <Form.Label className="small fw-semibold">เกณฑ์ขั้นต่ำ (%)</Form.Label>
                   <Form.Control type="number" min="50" max="100" className="slp-input" value={minPct} onChange={(e) => setMinPct(e.target.value)} />
+                </Col>
+                <Col xs={12}>
+                  <Form.Label className="small fw-semibold">🎯 สูตรคิดคะแนนตาราง (Scoring Formula)</Form.Label>
+                  <Form.Select className="slp-select" value={newScoringMode} onChange={(e) => setNewScoringMode(e.target.value)}>
+                    {SCORING_MODES.map((m) => (
+                      <option key={m.id} value={m.id}>{m.label}</option>
+                    ))}
+                  </Form.Select>
                 </Col>
 
                 {features.coins && (
